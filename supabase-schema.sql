@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     defect_units INTEGER DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'Open',
     reported_by TEXT NOT NULL,
+    reported_by_user_id TEXT,
     technician_id TEXT,
     technician_name TEXT,
     reported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

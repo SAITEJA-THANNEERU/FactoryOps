@@ -68,6 +68,9 @@ export class RagIntegrationError extends Error {
   }
 }
 
+export type RagFactoryScope = 'GLOBAL' | 'SINGLE_FACTORY';
+export type RagQueryScope = 'GENERAL' | 'PERSONAL';
+
 export interface RagHistoryItem {
   role: 'user' | 'assistant';
   text: string;
@@ -83,12 +86,53 @@ export interface RagTrustedIdentity {
   userId: string;
   role: CanonicalRagRole;
   factoryId: string | null;
+  factoryScope: RagFactoryScope;
+  queryScope?: RagQueryScope;
+  cleanName?: string;
+  userEmail?: string;
+  profileId?: string | null;
+}
+
+export interface ResolveTrustedIdentityOptions {
+  requestedFactoryId?: unknown;
+  validFactoryIds?: Iterable<string>;
+  question?: string;
+  cleanName?: string;
+  userEmail?: string;
+  profileId?: string | null;
 }
 
 export interface RagChatUpstreamResponse {
   answer: string;
   sessionId: string;
   raw?: Record<string, unknown>;
+}
+
+const PERSONAL_SCOPE_PATTERNS: RegExp[] = [
+  /\bmy\s+(?!factory\b|plant\b)/i,
+  /\bmine\b/i,
+  /\bassigned\s+to\s+me\b/i,
+  /\bi\s+(reported|logged|created|completed|resolved|worked\s+on|am\s+working\s+on|am\s+assigned|have\s+assigned)\b/i,
+  /\bfor\s+me\b/i
+];
+
+export function classifyRagQueryScope(question: string): RagQueryScope {
+  const normalized = typeof question === 'string' ? question.trim() : '';
+  if (!normalized) {
+    return 'GENERAL';
+  }
+  for (const pattern of PERSONAL_SCOPE_PATTERNS) {
+    if (pattern.test(normalized)) {
+      return 'PERSONAL';
+    }
+  }
+  return 'GENERAL';
+}
+
+export function stripRoleSuffixFromName(rawName: unknown): string | undefined {
+  if (typeof rawName !== 'string') return undefined;
+  const cleaned = rawName.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 export function getRagApiUrl(): string {
@@ -123,20 +167,48 @@ export function resolveAndValidateRagRole(rawRole: unknown): CanonicalRagRole {
   return normalized;
 }
 
-export function resolveAndValidateRagFactoryId(
+export function resolveAndValidateRagFactoryContext(
   role: CanonicalRagRole,
-  rawFactoryId: unknown
-): string | null {
-  const trimmedFactoryId =
-    typeof rawFactoryId === 'string' && rawFactoryId.trim().length > 0
-      ? rawFactoryId.trim()
+  rawAssignedFactoryId: unknown,
+  rawRequestedFactoryId?: unknown,
+  validFactoryIds?: Iterable<string>
+): { factoryId: string | null; factoryScope: RagFactoryScope } {
+  const assignedFactoryId =
+    typeof rawAssignedFactoryId === 'string' && rawAssignedFactoryId.trim().length > 0
+      ? rawAssignedFactoryId.trim()
       : null;
 
+  const requestedFactoryId =
+    typeof rawRequestedFactoryId === 'string' && rawRequestedFactoryId.trim().length > 0
+      ? rawRequestedFactoryId.trim()
+      : null;
+
+  const knownFactories = validFactoryIds ? new Set(Array.from(validFactoryIds, id => id.trim())) : null;
+
   if (role === 'SUPER_ADMIN') {
-    return trimmedFactoryId;
+    if (!requestedFactoryId || requestedFactoryId.toUpperCase() === 'ALL' || requestedFactoryId.toUpperCase() === 'GLOBAL') {
+      // Global Super Admin context: never invent or default to an arbitrary factory
+      return {
+        factoryId: null,
+        factoryScope: 'GLOBAL'
+      };
+    }
+
+    if (knownFactories && !knownFactories.has(requestedFactoryId)) {
+      throw new RagIntegrationError(
+        400,
+        'INVALID_FACTORY_SELECTION',
+        `Invalid factory selection: Factory '${requestedFactoryId}' does not exist.`
+      );
+    }
+
+    return {
+      factoryId: requestedFactoryId,
+      factoryScope: 'SINGLE_FACTORY'
+    };
   }
 
-  if (!trimmedFactoryId) {
+  if (!assignedFactoryId) {
     throw new RagIntegrationError(
       403,
       'MISSING_FACTORY_ASSIGNMENT',
@@ -144,14 +216,53 @@ export function resolveAndValidateRagFactoryId(
     );
   }
 
-  return trimmedFactoryId;
+  // Non-Super-Admin roles cannot override their assigned factory or request another factory
+  if (requestedFactoryId && requestedFactoryId !== assignedFactoryId) {
+    throw new RagIntegrationError(
+      403,
+      'UNAUTHORIZED_FACTORY_ACCESS',
+      `Forbidden: Role '${role}' is not authorized to access factory '${requestedFactoryId}'.`
+    );
+  }
+
+  if (knownFactories && !knownFactories.has(assignedFactoryId)) {
+    throw new RagIntegrationError(
+      403,
+      'INVALID_FACTORY_ASSIGNMENT',
+      `Access denied: Assigned factory '${assignedFactoryId}' is not recognized.`
+    );
+  }
+
+  return {
+    factoryId: assignedFactoryId,
+    factoryScope: 'SINGLE_FACTORY'
+  };
 }
 
-export function resolveTrustedIdentity(user: {
-  id?: unknown;
-  role?: unknown;
-  factory_id?: unknown;
-} | undefined): RagTrustedIdentity {
+export function resolveAndValidateRagFactoryId(
+  role: CanonicalRagRole,
+  rawFactoryId: unknown,
+  rawRequestedFactoryId?: unknown,
+  validFactoryIds?: Iterable<string>
+): string | null {
+  return resolveAndValidateRagFactoryContext(
+    role,
+    rawFactoryId,
+    rawRequestedFactoryId,
+    validFactoryIds
+  ).factoryId;
+}
+
+export function resolveTrustedIdentity(
+  user: {
+    id?: unknown;
+    name?: unknown;
+    email?: unknown;
+    role?: unknown;
+    factory_id?: unknown;
+  } | undefined,
+  options: ResolveTrustedIdentityOptions = {}
+): RagTrustedIdentity {
   if (!user || typeof user.id !== 'string' || !user.id.trim()) {
     throw new RagIntegrationError(
       401,
@@ -161,12 +272,32 @@ export function resolveTrustedIdentity(user: {
   }
 
   const role = resolveAndValidateRagRole(user.role);
-  const factoryId = resolveAndValidateRagFactoryId(role, user.factory_id);
+  const { factoryId, factoryScope } = resolveAndValidateRagFactoryContext(
+    role,
+    user.factory_id,
+    options.requestedFactoryId,
+    options.validFactoryIds
+  );
+
+  const queryScope =
+    typeof options.question === 'string'
+      ? classifyRagQueryScope(options.question)
+      : undefined;
+
+  const cleanName = options.cleanName ?? stripRoleSuffixFromName(user.name);
+  const userEmail =
+    options.userEmail ??
+    (typeof user.email === 'string' && user.email.trim().length > 0 ? user.email.trim() : undefined);
 
   return {
     userId: user.id.trim(),
     role,
-    factoryId
+    factoryId,
+    factoryScope,
+    ...(queryScope ? { queryScope } : {}),
+    ...(cleanName ? { cleanName } : {}),
+    ...(userEmail ? { userEmail } : {}),
+    ...(options.profileId !== undefined ? { profileId: options.profileId } : {})
   };
 }
 
@@ -296,11 +427,25 @@ export function signRagInternalJwt(identity: RagTrustedIdentity): string {
     );
   }
 
+  const claims: Record<string, unknown> = {
+    role: identity.role,
+    factory_id: identity.factoryId,
+    factory_scope: identity.factoryScope,
+    query_scope: identity.queryScope ?? 'GENERAL'
+  };
+
+  if (identity.cleanName) {
+    claims.user_name = identity.cleanName;
+  }
+  if (identity.userEmail) {
+    claims.user_email = identity.userEmail;
+  }
+  if (identity.profileId) {
+    claims.profile_id = identity.profileId;
+  }
+
   return jwt.sign(
-    {
-      role: identity.role,
-      factory_id: identity.factoryId
-    },
+    claims,
     secret,
     {
       algorithm: RAG_JWT_ALGORITHM,
@@ -334,14 +479,11 @@ export async function callRailwayRagBackend(params: {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const requestBody: Record<string, unknown> = {
-    question: params.question,
-    session_id: params.sessionId
+  // Send strictly the documented ChatRequest fields expected by Railway /chat
+  const requestBody = {
+    session_id: params.sessionId,
+    question: params.question
   };
-
-  if (params.history && params.history.length > 0) {
-    requestBody.history = params.history;
-  }
 
   let upstreamRes: globalThis.Response;
   try {
@@ -357,12 +499,14 @@ export async function callRailwayRagBackend(params: {
     });
   } catch (err: any) {
     if (err?.name === 'AbortError') {
+      console.error(`[RAG] Request timed out after ${timeoutMs}ms`);
       throw new RagIntegrationError(
         504,
         'RAG_TIMEOUT',
         'The AI assistant request timed out. Please try again.'
       );
     }
+    console.error(`[RAG] Service unreachable: ${err?.message || 'network error'}`);
     throw new RagIntegrationError(
       503,
       'RAG_UNAVAILABLE',
@@ -372,23 +516,62 @@ export async function callRailwayRagBackend(params: {
     clearTimeout(timeoutId);
   }
 
-  if (upstreamRes.status === 401 || upstreamRes.status === 403) {
-    throw new RagIntegrationError(
-      502,
-      'RAG_AUTH_FAILED',
-      'AI assistant authentication failed. Please contact a system administrator.'
-    );
-  }
-
-  if (upstreamRes.status === 400 || upstreamRes.status === 422) {
-    throw new RagIntegrationError(
-      502,
-      'RAG_REQUEST_REJECTED',
-      'The AI assistant rejected the request format.'
-    );
-  }
-
   if (!upstreamRes.ok) {
+    let upstreamDetail = '';
+    try {
+      const errBody = (await upstreamRes.json()) as Record<string, unknown>;
+      if (typeof errBody?.detail === 'string') {
+        upstreamDetail = errBody.detail;
+      } else if (typeof errBody?.message === 'string') {
+        upstreamDetail = errBody.message;
+      }
+    } catch {
+      // Ignore non-JSON error body
+    }
+    console.error(
+      `[RAG] Upstream error HTTP ${upstreamRes.status}${upstreamDetail ? `: ${upstreamDetail}` : ''}`
+    );
+
+    if (upstreamRes.status === 401) {
+      throw new RagIntegrationError(
+        502,
+        'RAG_AUTH_FAILED',
+        'AI assistant authentication failed. Verify RAG_INTERNAL_JWT_SECRET matches the Railway RAG service.'
+      );
+    }
+
+    if (upstreamRes.status === 403) {
+      throw new RagIntegrationError(
+        403,
+        'RAG_FORBIDDEN',
+        'Access denied by the AI assistant for your current role or factory scope.'
+      );
+    }
+
+    if (upstreamRes.status === 400 || upstreamRes.status === 422) {
+      throw new RagIntegrationError(
+        502,
+        'RAG_REQUEST_REJECTED',
+        'The AI assistant rejected the request format.'
+      );
+    }
+
+    if (upstreamRes.status === 429) {
+      throw new RagIntegrationError(
+        429,
+        'RAG_RATE_LIMITED',
+        'The AI assistant is temporarily busy due to rate limits. Please wait a moment and try again.'
+      );
+    }
+
+    if (upstreamRes.status === 502 || upstreamRes.status === 503 || upstreamRes.status === 504) {
+      throw new RagIntegrationError(
+        503,
+        'RAG_UNAVAILABLE',
+        'The AI assistant service is temporarily unavailable. Please try again shortly.'
+      );
+    }
+
     throw new RagIntegrationError(
       502,
       'RAG_UPSTREAM_ERROR',
@@ -442,9 +625,52 @@ export async function callRailwayRagBackend(params: {
   };
 }
 
+export async function clearRailwayRagSession(params: {
+  jwtToken: string;
+  sessionId: string;
+  timeoutMs?: number;
+}): Promise<{ cleared: boolean }> {
+  const ragApiUrl = getRagApiUrl();
+  if (!/^https?:\/\/.+/.test(ragApiUrl)) {
+    throw new RagIntegrationError(
+      503,
+      'RAG_URL_INVALID',
+      'AI assistant backend URL is not properly configured.'
+    );
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), params.timeoutMs ?? 8000);
+
+  try {
+    const res = await fetch(`${ragApiUrl}/clear-history/${encodeURIComponent(params.sessionId)}`, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${params.jwtToken}`
+      },
+      signal: controller.signal
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new RagIntegrationError(
+        502,
+        'RAG_AUTH_FAILED',
+        'AI assistant authentication failed while clearing session history.'
+      );
+    }
+    return { cleared: res.ok };
+  } catch (err: any) {
+    if (err instanceof RagIntegrationError) throw err;
+    return { cleared: false };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export async function checkRailwayRagHealth(timeoutMs = 5000): Promise<{
   reachable: boolean;
   healthy: boolean;
+  statusCode?: number;
 }> {
   const ragApiUrl = getRagApiUrl();
   if (!/^https?:\/\/.+/.test(ragApiUrl)) {
@@ -461,14 +687,178 @@ export async function checkRailwayRagHealth(timeoutMs = 5000): Promise<{
       signal: controller.signal
     });
     if (!res.ok) {
-      return { reachable: true, healthy: false };
+      return { reachable: true, healthy: false, statusCode: res.status };
     }
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const isHealthy = body?.status === 'healthy' || body?.status === 'ok' || res.ok;
-    return { reachable: true, healthy: Boolean(isHealthy) };
+    return { reachable: true, healthy: Boolean(isHealthy), statusCode: res.status };
   } catch {
     return { reachable: false, healthy: false };
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function verifyRailwayRagJwtAuth(timeoutMs = 5000): Promise<{
+  authenticated: boolean;
+  statusCode?: number;
+  detail?: string;
+}> {
+  if (!isRagJwtSecretConfigured()) {
+    return { authenticated: false };
+  }
+
+  const ragApiUrl = getRagApiUrl();
+  if (!/^https?:\/\/.+/.test(ragApiUrl)) {
+    return { authenticated: false };
+  }
+
+  const probeJwt = signRagInternalJwt({
+    userId: '__factoryops_probe__',
+    role: 'SUPER_ADMIN',
+    factoryId: null,
+    factoryScope: 'GLOBAL',
+    queryScope: 'GENERAL'
+  });
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(`${ragApiUrl}/clear-history/__factoryops_auth_probe__`, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${probeJwt}`
+      },
+      signal: controller.signal
+    });
+    let detail: string | undefined;
+    if (!res.ok) {
+      try {
+        const body = (await res.json()) as Record<string, unknown>;
+        if (typeof body?.detail === 'string') {
+          detail = body.detail;
+        } else if (typeof body?.message === 'string') {
+          detail = body.message;
+        }
+      } catch {
+        // Ignore non-JSON error body
+      }
+    }
+    return { authenticated: res.ok, statusCode: res.status, ...(detail ? { detail } : {}) };
+  } catch {
+    return { authenticated: false };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export interface RagAuthDiagnosticSummary {
+  secretExists: boolean;
+  secretLength: number;
+  hasLeadingOrTrailingWhitespace: boolean;
+  hasSurroundingQuotes: boolean;
+  sha256Fingerprint: string | null;
+  jwtSigningUsesConfiguredSecret: boolean;
+  jwtCompatibility: {
+    algorithm: string;
+    issuer: string;
+    audience: string;
+    expiresInSeconds: number;
+    hasIat: boolean;
+    hasExp: boolean;
+    claimKeys: string[];
+  } | null;
+  ragApiUrl: string;
+  railwayHealth: {
+    reachable: boolean;
+    healthy: boolean;
+    statusCode?: number;
+  };
+  railwayAuthProbe: {
+    authenticated: boolean;
+    statusCode?: number;
+    detail?: string;
+  };
+}
+
+export async function getRagAuthDiagnostics(): Promise<RagAuthDiagnosticSummary> {
+  const rawSecret = process.env.RAG_INTERNAL_JWT_SECRET;
+  const trimmedSecret = typeof rawSecret === 'string' ? rawSecret.trim() : '';
+  const secretExists = trimmedSecret.length > 0;
+  const secretLength = trimmedSecret.length;
+  const hasLeadingOrTrailingWhitespace = typeof rawSecret === 'string' && rawSecret !== trimmedSecret;
+  const hasSurroundingQuotes =
+    secretLength >= 2 &&
+    ((trimmedSecret.startsWith('"') && trimmedSecret.endsWith('"')) ||
+      (trimmedSecret.startsWith("'") && trimmedSecret.endsWith("'")));
+
+  const sha256Fingerprint =
+    secretLength > 0
+      ? crypto.createHash('sha256').update(trimmedSecret, 'utf8').digest('hex').slice(0, 12)
+      : null;
+
+  let jwtSigningUsesConfiguredSecret = false;
+  let jwtCompatibility: RagAuthDiagnosticSummary['jwtCompatibility'] = null;
+
+  if (secretExists) {
+    try {
+      const sampleToken = signRagInternalJwt({
+        userId: 'USR-DIAG-CHECK',
+        role: 'ADMIN',
+        factoryId: 'FAC-001',
+        factoryScope: 'SINGLE_FACTORY',
+        queryScope: 'GENERAL'
+      });
+      const verified = jwt.verify(sampleToken, trimmedSecret, {
+        algorithms: [RAG_JWT_ALGORITHM],
+        issuer: RAG_JWT_ISSUER,
+        audience: RAG_JWT_AUDIENCE
+      }) as jwt.JwtPayload;
+
+      jwtSigningUsesConfiguredSecret =
+        verified?.sub === 'USR-DIAG-CHECK' &&
+        verified?.iss === RAG_JWT_ISSUER &&
+        verified?.aud === RAG_JWT_AUDIENCE &&
+        verified?.role === 'ADMIN' &&
+        verified?.factory_id === 'FAC-001' &&
+        verified?.factory_scope === 'SINGLE_FACTORY' &&
+        verified?.query_scope === 'GENERAL';
+
+      jwtCompatibility = {
+        algorithm: RAG_JWT_ALGORITHM,
+        issuer: String(verified.iss || ''),
+        audience: String(verified.aud || ''),
+        expiresInSeconds:
+          typeof verified.exp === 'number' && typeof verified.iat === 'number'
+            ? verified.exp - verified.iat
+            : 0,
+        hasIat: typeof verified.iat === 'number',
+        hasExp: typeof verified.exp === 'number',
+        claimKeys: Object.keys(verified).sort()
+      };
+    } catch {
+      jwtSigningUsesConfiguredSecret = false;
+    }
+  }
+
+  const railwayHealth = await checkRailwayRagHealth();
+  const railwayAuthProbe =
+    secretExists && railwayHealth.healthy
+      ? await verifyRailwayRagJwtAuth()
+      : { authenticated: false };
+
+  return {
+    secretExists,
+    secretLength,
+    hasLeadingOrTrailingWhitespace,
+    hasSurroundingQuotes,
+    sha256Fingerprint,
+    jwtSigningUsesConfiguredSecret,
+    jwtCompatibility,
+    ragApiUrl: getRagApiUrl(),
+    railwayHealth,
+    railwayAuthProbe
+  };
 }

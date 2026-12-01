@@ -485,6 +485,7 @@ class ApiService {
         configured: boolean;
         healthy?: boolean;
         reachable?: boolean;
+        authenticated?: boolean;
         model: string;
         provider: string;
         status: string;
@@ -522,6 +523,12 @@ class ApiService {
           ...(history && history.length > 0 ? { history } : {})
         })
       });
+    },
+    clearHistory: async (sessionId: string): Promise<{ success: boolean; cleared: boolean }> => {
+      return this.request<{ success: boolean; cleared: boolean }>(
+        `/api/ai/clear-history/${encodeURIComponent(sessionId)}`,
+        { method: 'DELETE' }
+      );
     }
   };
 

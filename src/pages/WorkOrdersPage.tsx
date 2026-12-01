@@ -133,7 +133,14 @@ export const WorkOrdersPage: React.FC = () => {
                           <select
                             value={wo.status}
                             onChange={e => handleStatusChange(wo.id, e.target.value)}
-                            disabled={Boolean(wo.assigned_to && user?.name && !wo.assigned_to.toLowerCase().includes(user.name.toLowerCase().split(' ')[0]))}
+                            disabled={Boolean(
+                              wo.assigned_to &&
+                              wo.assigned_to.trim().toLowerCase() !== 'unassigned' &&
+                              user &&
+                              wo.assigned_to.replace(/\s*\([^)]*\)\s*$/g, '').trim().toLowerCase() !== user.name.replace(/\s*\([^)]*\)\s*$/g, '').trim().toLowerCase() &&
+                              wo.assigned_to.trim().toLowerCase() !== user.id.trim().toLowerCase() &&
+                              ((wo as any).technician_id || '').trim().toLowerCase() !== user.id.trim().toLowerCase()
+                            )}
                             className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-md px-2 py-1 focus:outline-hidden focus:border-emerald-600 disabled:opacity-50"
                           >
                             <option value="Pending">Pending</option>

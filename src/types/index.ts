@@ -209,6 +209,7 @@ export interface Incident {
   severity: IncidentSeverity;
   status: IncidentStatus;
   reported_by: string;
+  reported_by_user_id?: string | null;
   reported_at: string;
   resolved_at?: string;
   resolution_notes?: string;

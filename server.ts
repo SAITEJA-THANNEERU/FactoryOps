@@ -31,10 +31,14 @@ import {
   RagIntegrationError,
   callRailwayRagBackend,
   checkRailwayRagHealth,
+  clearRailwayRagSession,
+  getRagAuthDiagnostics,
   isRagJwtSecretConfigured,
   resolveTrustedIdentity,
   signRagInternalJwt,
-  validateRagChatRequestBody
+  stripRoleSuffixFromName,
+  validateRagChatRequestBody,
+  verifyRailwayRagJwtAuth
 } from './server/rag.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -140,11 +144,28 @@ function authorizeRole(...allowedRoles: UserRole[]) {
   };
 }
 
-// Helper to determine and enforce factory isolation (Single-Factory: APEX FAC-001)
+// Helper to determine and enforce factory isolation
 function getResolvedFactoryId(req: AuthenticatedRequest, requestedFactoryId?: string): string | null {
   if (!req.user) return null;
-  // FactoryOps operates strictly in single-factory mode with APEX (FAC-001)
-  return 'FAC-001';
+
+  const rawHeaderFactory = req.headers['x-factory-id'];
+  const headerFactoryId = Array.isArray(rawHeaderFactory) ? rawHeaderFactory[0] : rawHeaderFactory;
+  const queryFactoryId = typeof req.query.factory_id === 'string' ? req.query.factory_id : undefined;
+  const candidate = (requestedFactoryId || headerFactoryId || queryFactoryId || '').trim();
+
+  if (req.user.role === 'SUPER_ADMIN') {
+    if (!candidate || candidate.toUpperCase() === 'ALL' || candidate.toUpperCase() === 'GLOBAL') {
+      return null;
+    }
+    const exists = db.factories.some(f => f.id === candidate);
+    return exists ? candidate : '__FORBIDDEN__';
+  }
+
+  const assignedFactoryId = req.user.factory_id || 'FAC-001';
+  if (candidate && candidate !== assignedFactoryId) {
+    return '__FORBIDDEN__';
+  }
+  return assignedFactoryId;
 }
 
 // Centralized Audit Event Logger Helper
@@ -1322,6 +1343,7 @@ app.post('/api/incidents', authenticate, authorizeRole('ADMIN', 'SUPER_ADMIN', '
       severity: severity || 'Medium',
       status: 'Open',
       reported_by: req.user!.name,
+      reported_by_user_id: req.user!.id,
       reported_at: new Date().toISOString(),
       date: new Date().toISOString().split('T')[0],
       shift: 'A',
@@ -1457,23 +1479,19 @@ app.delete('/api/incidents/:id', authenticate, authorizeRole('ADMIN', 'SUPER_ADM
   }
 });
 
-// Work Orders (Technician restricted to assigned / unassigned tasks)
+// Work Orders (All roles within their authorized factory can view factory work orders; edits remain restricted)
 app.get('/api/work-orders', authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const resolvedFactoryId = getResolvedFactoryId(req);
+  if (resolvedFactoryId === '__FORBIDDEN__') {
+    res.status(403).json({ error: 'Forbidden: Cannot access work orders for another factory' });
+    return;
+  }
+
   const lineId = req.query.line_id as string;
   try {
     let workOrders = await supabaseAdapter.getWorkOrders(lineId);
-
-    // If Technician, restrict to assigned work orders or unassigned ones
-    if (req.user?.role === 'TECHNICIAN') {
-      const uName = req.user.name.toLowerCase();
-      const uFirst = uName.split(' ')[0];
-      workOrders = workOrders.filter(w =>
-        !w.assigned_to ||
-        w.assigned_to === 'Unassigned' ||
-        w.assigned_to === 'Assigned Technician' ||
-        w.assigned_to.toLowerCase().includes(uFirst) ||
-        w.assigned_to.toLowerCase().includes(req.user!.id.toLowerCase())
-      );
+    if (resolvedFactoryId) {
+      workOrders = workOrders.filter(w => !w.factory_id || w.factory_id === resolvedFactoryId);
     }
 
     res.json(workOrders);
@@ -1577,16 +1595,33 @@ app.patch('/api/work-orders/:id', authenticate, authorizeRole('ADMIN', 'SUPER_AD
   try {
     const { status, assigned_to, actual_hours, priority } = req.body;
 
-    // Technician validation: can only update their own assigned work orders and cannot mark Completed directly
+    // Technician validation: can only update their own assigned work orders (exact full name or canonical ID, never first-name substring) and cannot mark Completed directly
     if (req.user?.role === 'TECHNICIAN') {
       const currentWO = db.workOrders.find(w => w.id === req.params.id || w.work_order_id === req.params.id);
       if (currentWO) {
-        const uFirst = req.user.name.toLowerCase().split(' ')[0];
+        const cleanUserName = (stripRoleSuffixFromName(req.user.name) || req.user.name).trim().toLowerCase();
+        const fullUserName = req.user.name.trim().toLowerCase();
+        const userIdLower = req.user.id.trim().toLowerCase();
+        const myProfile = db.technicianProfiles.find(
+          p => p.user_id === req.user!.id || p.email?.toLowerCase() === req.user!.email.toLowerCase()
+        );
+        const profileIdLower = myProfile?.id ? myProfile.id.trim().toLowerCase() : null;
+
+        const assignedToNorm = (currentWO.assigned_to || '').trim().toLowerCase();
+        const assignedToClean = (stripRoleSuffixFromName(currentWO.assigned_to) || '').trim().toLowerCase();
+        const woTechIdLower = ((currentWO as any).technician_id || '').trim().toLowerCase();
+        const woTechNameClean = (stripRoleSuffixFromName((currentWO as any).technician_name) || '').trim().toLowerCase();
+
         const isAssigned =
-          !currentWO.assigned_to ||
-          currentWO.assigned_to === 'Unassigned' ||
-          currentWO.assigned_to.toLowerCase().includes(uFirst) ||
-          currentWO.assigned_to.toLowerCase().includes(req.user.id.toLowerCase());
+          !assignedToNorm ||
+          assignedToNorm === 'unassigned' ||
+          assignedToNorm === fullUserName ||
+          assignedToClean === cleanUserName ||
+          woTechNameClean === cleanUserName ||
+          assignedToNorm === userIdLower ||
+          woTechIdLower === userIdLower ||
+          (profileIdLower !== null && (assignedToNorm === profileIdLower || woTechIdLower === profileIdLower));
+
         if (!isAssigned) {
           res.status(403).json({ error: 'Forbidden: You can only update your own assigned work orders' });
           return;
@@ -1996,42 +2031,96 @@ app.get(['/api/system/status', '/api/supabase/status'], (req: Request, res: Resp
 app.get(['/api/ai/status', '/api/ai/status/'], async (_req: Request, res: Response): Promise<void> => {
   const jwtConfigured = isRagJwtSecretConfigured();
   const health = await checkRailwayRagHealth();
-  const ready = jwtConfigured && health.healthy;
+  const authCheck = jwtConfigured && health.healthy
+    ? await verifyRailwayRagJwtAuth()
+    : { authenticated: false };
+  const ready = jwtConfigured && health.healthy && authCheck.authenticated;
 
   res.json({
     configured: jwtConfigured,
     healthy: health.healthy,
     reachable: health.reachable,
+    authenticated: authCheck.authenticated,
     model: 'FactoryOps Advanced RAG',
     provider: 'Railway FastAPI RAG Backend',
-    status: ready ? 'ready' : !jwtConfigured ? 'unconfigured' : 'degraded',
+    status: ready
+      ? 'ready'
+      : !jwtConfigured
+        ? 'unconfigured'
+        : !health.healthy
+          ? 'degraded'
+          : 'auth_mismatch',
     message: ready
       ? 'FactoryOps Advanced RAG backend is authenticated and ready.'
       : !jwtConfigured
-        ? 'RAG_INTERNAL_JWT_SECRET is missing from the server environment. Configure it in .env to enable AI assistant queries.'
-        : 'AI assistant backend health check failed. Please verify the Railway RAG service.'
+        ? 'RAG_INTERNAL_JWT_SECRET is missing from the server environment. Configure it to enable AI assistant queries.'
+        : !health.healthy
+          ? 'AI assistant backend health check failed. Please verify the Railway RAG service.'
+          : 'RAG_INTERNAL_JWT_SECRET does not match the Railway RAG service. Update the secret to match Railway.'
   });
 });
+
+app.get(
+  ['/api/ai/diagnostics', '/api/ai/diagnostics/'],
+  authenticate,
+  authorizeRole('SUPER_ADMIN'),
+  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const diagnostics = await getRagAuthDiagnostics();
+      res.json({
+        success: true,
+        ...diagnostics
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        success: false,
+        error: err?.message || 'Failed to compute RAG auth diagnostics'
+      });
+    }
+  }
+);
 
 // ==========================================
 // AI CHATBOT & ADVANCED RAG GATEWAY (RAILWAY)
 // ==========================================
 app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    // 1. Validate server-side authenticated identity (never trust client-supplied identity fields)
-    const trustedIdentity = resolveTrustedIdentity(req.user);
-
-    // 2. Validate request body (question, session_id, optional history; reject identity claims)
+    // 1. Validate request body first (question, session_id, optional history; reject identity claims in body)
     const validatedPayload = validateRagChatRequestBody(req.body);
 
-    // 3. Sign short-lived (60s) HS256 internal JWT strictly on the Express server
+    // 2. Resolve requested factory context from header or query string and validate against known server factories
+    const rawHeaderFactory = req.headers['x-factory-id'];
+    const headerFactoryId = Array.isArray(rawHeaderFactory) ? rawHeaderFactory[0] : rawHeaderFactory;
+    const queryFactoryId = typeof req.query.factory_id === 'string' ? req.query.factory_id : undefined;
+    const requestedFactoryId = headerFactoryId ?? queryFactoryId;
+
+    const validFactoryIds = db.factories.map(f => f.id);
+    const matchingProfile = db.technicianProfiles.find(
+      p => p.user_id === req.user?.id || (req.user?.email && p.email?.toLowerCase() === req.user.email.toLowerCase())
+    );
+
+    // 3. Validate server-side authenticated identity, factory context, and GENERAL vs PERSONAL query scope
+    const trustedIdentity = resolveTrustedIdentity(req.user, {
+      requestedFactoryId,
+      validFactoryIds,
+      question: validatedPayload.question,
+      profileId: matchingProfile?.id ?? null
+    });
+
+    // 4. Sign short-lived (60s) HS256 internal JWT strictly on the Express server
     const internalJwt = signRagInternalJwt(trustedIdentity);
 
-    // 4. Call Railway RAG backend with internal JWT (never send opaque FactoryOps session token)
+    // 5. Namespace session ID by user, factory scope, and query scope so global vs single-factory and personal vs general turns stay isolated
+    const factoryNamespace = trustedIdentity.factoryId ?? 'GLOBAL';
+    const scopeNamespace = trustedIdentity.role === 'TECHNICIAN' ? (trustedIdentity.queryScope ?? 'GENERAL') : 'ROLE';
+    const rawScopedSessionId = `${trustedIdentity.userId}:${factoryNamespace}:${scopeNamespace}:${validatedPayload.sessionId}`;
+    const scopedSessionId = rawScopedSessionId.slice(0, 128);
+
+    // 6. Call Railway RAG backend with internal JWT (never send opaque FactoryOps session token)
     const ragResult = await callRailwayRagBackend({
       jwtToken: internalJwt,
       question: validatedPayload.question,
-      sessionId: validatedPayload.sessionId,
+      sessionId: scopedSessionId,
       history: validatedPayload.history
     });
 
@@ -2039,7 +2128,10 @@ app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: Authentica
       success: true,
       answer: ragResult.answer,
       reply: ragResult.answer,
-      session_id: ragResult.sessionId,
+      session_id: validatedPayload.sessionId,
+      factory_id: trustedIdentity.factoryId,
+      factory_scope: trustedIdentity.factoryScope,
+      query_scope: trustedIdentity.queryScope ?? 'GENERAL',
       model: 'factoryops-rag',
       isLiveAi: true,
       timestamp: new Date().toISOString()
@@ -2066,6 +2158,53 @@ app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: Authentica
       isLiveAi: false,
       error: 'Unable to complete the AI assistant request at this time.'
     });
+  }
+});
+
+app.delete(['/api/ai/clear-history/:sessionId', '/api/ai/clear-history/:sessionId/'], authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const rawSessionId = (req.params.sessionId || '').trim();
+    if (!rawSessionId || rawSessionId.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(rawSessionId)) {
+      res.status(400).json({ success: false, error: 'Invalid session_id.' });
+      return;
+    }
+
+    const rawHeaderFactory = req.headers['x-factory-id'];
+    const headerFactoryId = Array.isArray(rawHeaderFactory) ? rawHeaderFactory[0] : rawHeaderFactory;
+    const queryFactoryId = typeof req.query.factory_id === 'string' ? req.query.factory_id : undefined;
+    const requestedFactoryId = headerFactoryId ?? queryFactoryId;
+    const validFactoryIds = db.factories.map(f => f.id);
+
+    const trustedIdentity = resolveTrustedIdentity(req.user, {
+      requestedFactoryId,
+      validFactoryIds
+    });
+
+    const internalJwt = signRagInternalJwt(trustedIdentity);
+    const factoryNamespace = trustedIdentity.factoryId ?? 'GLOBAL';
+    const scopeNamespace = trustedIdentity.role === 'TECHNICIAN' ? 'GENERAL' : 'ROLE';
+    const scopedSessionId = `${trustedIdentity.userId}:${factoryNamespace}:${scopeNamespace}:${rawSessionId}`.slice(0, 128);
+
+    // Also clear PERSONAL namespace if Technician
+    const result = await clearRailwayRagSession({
+      jwtToken: internalJwt,
+      sessionId: scopedSessionId
+    });
+    if (trustedIdentity.role === 'TECHNICIAN') {
+      const personalScopedId = `${trustedIdentity.userId}:${factoryNamespace}:PERSONAL:${rawSessionId}`.slice(0, 128);
+      await clearRailwayRagSession({
+        jwtToken: internalJwt,
+        sessionId: personalScopedId
+      }).catch(() => {});
+    }
+
+    res.json({ success: true, cleared: result.cleared, session_id: rawSessionId });
+  } catch (err: unknown) {
+    if (err instanceof RagIntegrationError) {
+      res.status(err.statusCode).json({ success: false, code: err.code, error: err.message });
+      return;
+    }
+    res.status(502).json({ success: false, error: 'Unable to clear AI conversation history.' });
   }
 });
 

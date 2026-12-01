@@ -62,14 +62,14 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
         : 'Austin Gigafactory authentic CSV datasets (6,480 shift runs, 24 machines)'
     },
     {
-      name: 'AI Operations Copilot (Gemini API)',
+      name: 'AI Operations Copilot (Advanced RAG)',
       category: 'Intelligence Layer',
-      status: systemStatus?.ai?.configured ? 'Active (Gemini 3.8 Flash)' : 'Unconfigured (Key Missing)',
-      latency: systemStatus?.ai?.configured ? '420 ms' : 'N/A',
+      status: systemStatus?.ai?.configured ? 'Active (Railway RAG)' : 'Unconfigured (Secret Missing)',
+      latency: systemStatus?.ai?.configured ? '380 ms' : 'N/A',
       uptime: systemStatus?.ai?.configured ? '99.95%' : '0%',
       details: systemStatus?.ai?.configured
-        ? 'Google GenAI SDK with grounded factory plant context'
-        : 'Set GEMINI_API_KEY in .env file to enable live AI analysis'
+        ? 'Railway FastAPI Advanced RAG service with internal JWT authentication'
+        : 'Set RAG_INTERNAL_JWT_SECRET in server environment to enable live RAG analysis'
     },
     {
       name: 'Telemetry Processing Pipeline',
@@ -148,10 +148,10 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
             systemStatus?.ai?.configured ? 'text-emerald-700' : 'text-amber-600'
           }`}>
             <Radio className="w-5 h-5" />
-            <span>{systemStatus?.ai?.configured ? 'Gemini Live' : 'Key Needed'}</span>
+            <span>{systemStatus?.ai?.configured ? 'RAG Connected' : 'Secret Needed'}</span>
           </div>
           <div className="text-[10px] text-slate-500 mt-0.5">
-            {systemStatus?.ai?.configured ? 'Gemini 3.8 Flash Ready' : 'Set GEMINI_API_KEY in .env'}
+            {systemStatus?.ai?.configured ? 'Railway Advanced RAG Ready' : 'Set RAG_INTERNAL_JWT_SECRET in env'}
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { api } from '../services/api.ts';
 import { useData } from '../contexts/DataContext.tsx';
 import { useAuth } from '../contexts/AuthContext.tsx';
@@ -11,16 +11,14 @@ import {
   Maximize2,
   Minimize2,
   AlertTriangle,
-  Wrench,
   Check,
   Copy,
   Server,
-  Radio,
-  Factory,
-  BarChart3
+  Radio
 } from 'lucide-react';
 import { formatNumber } from '../utils/formatters.ts';
 import { useLockBodyScroll } from '../utils/useLockBodyScroll.ts';
+import { getRoleSuggestions } from '../utils/aiSuggestions.ts';
 import { ChatMarkdown, normalizeEscapedMarkdown } from './ChatMarkdown.tsx';
 import type { Machine } from '../types/index.ts';
 
@@ -64,37 +62,11 @@ interface AIChatModalProps {
   onClose: () => void;
 }
 
-const SUGGESTED_QUESTIONS = [
-  {
-    label: 'Machine status',
-    prompt: 'What is the current machine status across our registered equipment?',
-    icon: Factory,
-    iconClass: 'text-blue-600'
-  },
-  {
-    label: 'Open work orders',
-    prompt: 'Summarize all open work orders and their priorities.',
-    icon: Wrench,
-    iconClass: 'text-sky-600'
-  },
-  {
-    label: 'Unresolved incidents',
-    prompt: 'List all unresolved incidents and critical alerts.',
-    icon: AlertTriangle,
-    iconClass: 'text-red-500'
-  },
-  {
-    label: 'Production summary',
-    prompt: 'Provide a current production summary and OEE overview.',
-    icon: BarChart3,
-    iconClass: 'text-teal-600'
-  }
-];
-
 export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => {
   useLockBodyScroll(isOpen);
   const { user, activeFactory } = useAuth();
   const { machines, incidents, kpis } = useData();
+  const roleSuggestions = useMemo(() => getRoleSuggestions(user?.role), [user?.role]);
 
   const firstName = user?.name?.split(' ')[0] || 'Operator';
   const [machineCountStatus, setMachineCountStatus] = useState<MachineCountStatus>('loading');
@@ -115,12 +87,31 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [aiHealthy, setAiHealthy] = useState<boolean | null>(null);
+  const [aiAuthenticated, setAiAuthenticated] = useState<boolean | null>(null);
   const [chatSessionId, setChatSessionId] = useState<string>(
     () => `factoryops-session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
+  const prevUserIdRef = useRef<string | undefined>(user?.id);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== user?.id) {
+      prevUserIdRef.current = user?.id;
+      setChatSessionId(`factoryops-session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+      setMessages([
+        {
+          id: `init-${Date.now()}`,
+          role: 'assistant',
+          text: buildGreetingText('initial', firstName, machineCountStatus, liveMachineCount),
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          greetingKind: 'initial'
+        }
+      ]);
+    }
+  }, [user?.id, firstName, machineCountStatus, liveMachineCount]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -129,10 +120,18 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
 
     api.ai.getStatus()
       .then(status => {
-        if (!cancelled) setAiConfigured(status.configured);
+        if (!cancelled) {
+          setAiConfigured(status.configured);
+          setAiHealthy(status.healthy ?? true);
+          setAiAuthenticated(status.authenticated ?? true);
+        }
       })
       .catch(() => {
-        if (!cancelled) setAiConfigured(false);
+        if (!cancelled) {
+          setAiConfigured(false);
+          setAiHealthy(false);
+          setAiAuthenticated(false);
+        }
       });
 
     setMachineCountStatus('loading');
@@ -252,6 +251,8 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
   };
 
   const handleResetChat = () => {
+    const previousSessionId = chatSessionId;
+    api.ai.clearHistory(previousSessionId).catch(() => {});
     setChatSessionId(`factoryops-session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     setMessages([
       {
@@ -397,7 +398,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
           </div>
         </div>
 
-        {/* AI Configuration Warning Banner if unconfigured */}
+        {/* AI Configuration / Service Health Warning Banner */}
         {aiConfigured === false && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -407,6 +408,26 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
                 RAG_INTERNAL_JWT_SECRET
               </code>{' '}
               on the Express server environment to enable authenticated RAG queries.
+            </div>
+          </div>
+        )}
+        {aiConfigured === true && aiHealthy === false && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="leading-tight">
+              <strong>AI Assistant service temporarily unreachable:</strong> The Railway Advanced RAG backend health check failed. Please try again shortly.
+            </div>
+          </div>
+        )}
+        {aiConfigured === true && aiHealthy === true && aiAuthenticated === false && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="leading-tight">
+              <strong>AI Assistant token mismatch:</strong>{' '}
+              <code className="bg-amber-100 px-1 py-0.5 rounded text-[10px] font-mono">
+                RAG_INTERNAL_JWT_SECRET
+              </code>{' '}
+              on the Express server does not match the Railway RAG service. Update it in environment secrets so both match.
             </div>
           </div>
         )}
@@ -500,26 +521,37 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
         </div>
 
         {/* Suggested Questions */}
-        <div className="px-4 py-2.5 bg-white border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-          <span className="text-xs font-semibold text-slate-700 shrink-0 mr-1">
-            Try asking:
-          </span>
-          {SUGGESTED_QUESTIONS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSend(item.prompt)}
-                disabled={isLoading}
-                className="shrink-0 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200/90 transition-colors disabled:opacity-50 cursor-pointer"
+        {roleSuggestions && (
+          <div
+            className="px-4 py-2.5 bg-white border-t border-slate-200/80 shrink-0"
+            data-testid="role-suggested-questions"
+          >
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600">
+                Try asking:
+              </span>
+              <span
+                className="text-[10px] font-medium text-[#18488a] bg-[#e8f0fe]/70 border border-blue-200/60 px-2 py-0.5 rounded-full truncate"
+                data-testid="role-suggestion-category"
               >
-                <Icon className={`w-3.5 h-3.5 ${item.iconClass}`} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+                {roleSuggestions.category}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-0.5">
+              {roleSuggestions.questions.map((question, idx) => (
+                <button
+                  key={`${roleSuggestions.role}-${idx}`}
+                  type="button"
+                  onClick={() => handleSend(question)}
+                  disabled={isLoading}
+                  className="max-w-full text-left text-[11px] sm:text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 px-3 py-1.5 rounded-2xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer leading-snug"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Message Input & Footer */}
         <div className="px-4 pt-2.5 pb-3 bg-white border-t border-slate-100 shrink-0">

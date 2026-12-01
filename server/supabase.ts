@@ -408,6 +408,8 @@ export function normalizeIncident(raw: any): Incident {
   const downtime_minutes = Number(raw.downtime_minutes ?? 0);
   const defect_units = Number(raw.defect_units ?? 0);
   const technician_name = String(raw.technician_name || raw.reported_by || 'Operations Team');
+  const reported_by = String(raw.reported_by || raw.technician_name || 'Operations Team');
+  const reported_by_user_id = raw.reported_by_user_id ?? null;
   const status = String(raw.status || 'Closed');
 
   return {
@@ -442,7 +444,8 @@ export function normalizeIncident(raw: any): Incident {
     factory_id: raw.factory_id || 'FAC-001',
     title: problem_description,
     description: action_taken || raw.remarks || problem_description,
-    reported_by: technician_name,
+    reported_by,
+    reported_by_user_id,
     reported_at: timestamp,
     resolved_at: status === 'Closed' || status === 'Resolved' ? timestamp : undefined,
     resolution_notes: action_taken
@@ -1006,6 +1009,7 @@ export const supabaseAdapter = {
       status: incidentData.status || 'Open',
       technician_name: incidentData.reported_by || 'Operations Team',
       reported_by: incidentData.reported_by || 'Operations Team',
+      reported_by_user_id: incidentData.reported_by_user_id ?? null,
       reported_at: new Date().toISOString(),
       timestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
       date: new Date().toISOString().split('T')[0],
@@ -2000,6 +2004,7 @@ export const supabaseAdapter = {
         severity: i.severity,
         status: i.status,
         reported_by: i.reported_by || 'Operations Team',
+        reported_by_user_id: i.reported_by_user_id ?? null,
         reported_at: i.reported_at || new Date().toISOString(),
         date: i.date || new Date().toISOString().split('T')[0],
         shift: i.shift || 'A'

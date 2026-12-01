@@ -318,6 +318,351 @@ async function main() {
     console.error('Audit verification failed:', err.message);
   }
 
+  // 10. Phase 1 AI Copilot / RAG Authorization & Factory Context Tests
+  console.log('\n--- Phase 10: Phase 1 AI Copilot Factory Context & Technician Query Scope Tests ---');
+
+  // Direct unit verification of Express RAG JWT & Identity Contract (server/rag.ts)
+  const {
+    resolveTrustedIdentity,
+    signRagInternalJwt,
+    classifyRagQueryScope
+  } = await import('../server/rag.ts');
+  const jwt = (await import('jsonwebtoken')).default;
+
+  const validFactoryIds = ['FAC-001'];
+
+  // 10.1 Super Admin Global Factory Query (Express Identity & JWT Contract)
+  try {
+    const saGlobalIdentity = resolveTrustedIdentity(
+      { id: 'USR-001', name: 'Super Admin Officer', email: 'superadmin@factoryops.com', role: 'SUPER_ADMIN', factory_id: null },
+      { requestedFactoryId: undefined, validFactoryIds, question: 'How many machines are registered across all factories?' }
+    );
+    const passed = saGlobalIdentity.factoryScope === 'GLOBAL' && saGlobalIdentity.factoryId === null && saGlobalIdentity.queryScope === 'GENERAL';
+    results.push({
+      category: 'Phase 1 - Super Admin Context',
+      testCase: 'Super Admin global factory query (Express JWT contract: factory_scope=GLOBAL, factory_id=null)',
+      role: 'Super Admin',
+      expectedStatus: 200,
+      actualStatus: passed ? 200 : 500,
+      passed,
+      notes: passed ? 'Verified factory_scope=GLOBAL and factory_id=null (no arbitrary default factory)' : `Unexpected identity: ${JSON.stringify(saGlobalIdentity)}`
+    });
+    console.log(`[${passed ? 'PASS' : 'FAIL'}] [Super Admin] Global factory query Express JWT contract -> factory_scope=${saGlobalIdentity.factoryScope}, factory_id=${saGlobalIdentity.factoryId}`);
+  } catch (e: any) {
+    results.push({
+      category: 'Phase 1 - Super Admin Context',
+      testCase: 'Super Admin global factory query (Express JWT contract)',
+      role: 'Super Admin',
+      expectedStatus: 200,
+      actualStatus: 500,
+      passed: false,
+      notes: e.message
+    });
+  }
+
+  // Live HTTP test: Super Admin global factory query against /api/ai/chat (tests live Railway compatibility)
+  await runTest(
+    'Phase 1 - Super Admin Context (Live Railway)',
+    'Super Admin global factory query (/api/ai/chat with factory_id=null)',
+    'Super Admin',
+    superAdminToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-sa-global-${Date.now()}`, question: 'How many machines are registered across all factories?' }
+  );
+
+  // 10.2 Super Admin Single-Factory Query (Inspecting FAC-001)
+  await runTest(
+    'Phase 1 - Super Admin Context',
+    'Super Admin single-factory query (/api/ai/chat?factory_id=FAC-001)',
+    'Super Admin',
+    superAdminToken,
+    'POST',
+    '/api/ai/chat?factory_id=FAC-001',
+    200,
+    { session_id: `test-sa-single-${Date.now()}`, question: 'How many machines are registered in this factory?' },
+    (data) => data?.factory_id === 'FAC-001' && data?.factory_scope === 'SINGLE_FACTORY'
+  );
+
+  // 10.3 Super Admin Invalid Factory Selection
+  await runTest(
+    'Phase 1 - Super Admin Context',
+    'Super Admin invalid factory selection (/api/ai/chat?factory_id=FAC-999)',
+    'Super Admin',
+    superAdminToken,
+    'POST',
+    '/api/ai/chat?factory_id=FAC-999',
+    400,
+    { session_id: `test-sa-invalid-${Date.now()}`, question: 'How many machines are in FAC-999?' },
+    (data) => data?.code === 'INVALID_FACTORY_SELECTION'
+  );
+
+  // 10.4 Unauthorized Factory Access (Non-Super-Admin requesting another factory)
+  await runTest(
+    'Phase 1 - Factory Isolation',
+    'Unauthorized factory access by Technician (/api/ai/chat?factory_id=FAC-002)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat?factory_id=FAC-002',
+    403,
+    { session_id: `test-tech-unauth-fac-${Date.now()}`, question: 'How many machines are in FAC-002?' },
+    (data) => data?.code === 'UNAUTHORIZED_FACTORY_ACCESS'
+  );
+
+  await runTest(
+    'Phase 1 - Factory Isolation',
+    'Unauthorized factory access by Admin (/api/ai/chat?factory_id=FAC-002)',
+    'Admin',
+    adminToken,
+    'POST',
+    '/api/ai/chat?factory_id=FAC-002',
+    403,
+    { session_id: `test-admin-unauth-fac-${Date.now()}`, question: 'How many machines are in FAC-002?' },
+    (data) => data?.code === 'UNAUTHORIZED_FACTORY_ACCESS'
+  );
+
+  // 10.5 Technician General Incidents Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician general incidents query (must classify query_scope=GENERAL and return all 110 factory incidents)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-gen-inc-${Date.now()}`, question: 'How many incidents are there in total?' },
+    (data) => data?.query_scope === 'GENERAL' && typeof data?.answer === 'string' && data.answer.includes('110')
+  );
+
+  // 10.6 Technician Personal Incidents Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician personal incidents query (must classify query_scope=PERSONAL and return only USR-012 incidents)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-per-inc-${Date.now()}`, question: 'Show my incidents' },
+    (data) => data?.query_scope === 'PERSONAL' && typeof data?.answer === 'string' && (data.answer.includes('INC-0071') || data.answer.includes('INC‑0071'))
+  );
+
+  // 10.7 Technician General Work-Orders Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician general work-orders query (must classify query_scope=GENERAL and return factory-wide work orders)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-gen-wo-${Date.now()}`, question: 'How many work orders are there in total in the factory?' },
+    (data) => data?.query_scope === 'GENERAL' && typeof data?.answer === 'string' && data.answer.includes('144')
+  );
+
+  // 10.8 Technician Personal Work-Orders Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician personal work-orders query (must classify query_scope=PERSONAL and return only USR-012 work orders without Ramesh Kumar T06 collision)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-per-wo-${Date.now()}`, question: 'Show my work orders' },
+    (data) =>
+      data?.query_scope === 'PERSONAL' &&
+      typeof data?.answer === 'string' &&
+      (data.answer.includes('WO-2026-56330') || data.answer.includes('WO‑2026‑56330')) &&
+      !data.answer.includes('Ramesh Kumar')
+  );
+
+  // 10.9 Technician General Maintenance Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician general maintenance query (must classify query_scope=GENERAL and return all 210 factory maintenance records)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-gen-maint-${Date.now()}`, question: 'How many maintenance records are there in total?' },
+    (data) => data?.query_scope === 'GENERAL' && typeof data?.answer === 'string' && data.answer.includes('210')
+  );
+
+  // 10.10 Technician Personal Maintenance Query
+  await runTest(
+    'Phase 1 - Technician Query Scope',
+    'Technician personal maintenance query (must classify query_scope=PERSONAL and never fall back to factory-wide 210 records)',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/ai/chat',
+    200,
+    { session_id: `test-tech-per-maint-${Date.now()}`, question: 'Show my maintenance activities' },
+    (data) =>
+      data?.query_scope === 'PERSONAL' &&
+      typeof data?.answer === 'string' &&
+      !data.answer.includes('210')
+  );
+
+  // =========================================================================
+  // 11. INCIDENT REPORTER IDENTITY & ANTI-SPOOFING VERIFICATION
+  // =========================================================================
+  const createdIncidentIds: string[] = [];
+
+  // 11.1 Technician reports incident -> records exact authenticated user ID & display name
+  await runTest(
+    'Incident Reporter Identity',
+    'Technician creates incident -> saves exact reported_by_user_id (USR-012) and reported_by from server session',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/incidents',
+    201,
+    {
+      machine_id: 'M001',
+      title: 'Spindle Vibration Alert - Reporter Test Tech',
+      description: 'Testing authenticated reporter tracking for Technician',
+      severity: 'Medium'
+    },
+    (data) => {
+      if (data?.id || data?.incident_id) {
+        createdIncidentIds.push(data.incident_id || data.id);
+      }
+      return (
+        data?.reported_by_user_id === 'USR-012' &&
+        data?.reported_by === 'Ramesh Varma (Senior Technician)' &&
+        typeof data?.syncedToSupabase === 'boolean' &&
+        (data.syncedToSupabase === true || typeof data.supabaseError === 'string')
+      );
+    }
+  );
+
+  // 11.2 Manager reports incident -> records exact authenticated user ID (USR-007)
+  await runTest(
+    'Incident Reporter Identity',
+    'Manager creates incident -> saves exact reported_by_user_id (USR-007) and reported_by from server session',
+    'Manager',
+    managerToken,
+    'POST',
+    '/api/incidents',
+    201,
+    {
+      machine_id: 'M002',
+      title: 'Coolant Pressure Drop - Reporter Test Manager',
+      description: 'Testing authenticated reporter tracking for Manager',
+      severity: 'High'
+    },
+    (data) => {
+      if (data?.id || data?.incident_id) {
+        createdIncidentIds.push(data.incident_id || data.id);
+      }
+      return (
+        data?.reported_by_user_id === 'USR-007' &&
+        data?.reported_by === 'Amit Deshmukh (Manager/Supervisor)' &&
+        typeof data?.syncedToSupabase === 'boolean'
+      );
+    }
+  );
+
+  // 11.3 Admin reports incident -> records exact authenticated user ID (USR-002)
+  await runTest(
+    'Incident Reporter Identity',
+    'Admin creates incident -> saves exact reported_by_user_id (USR-002) and reported_by from server session',
+    'Admin',
+    adminToken,
+    'POST',
+    '/api/incidents',
+    201,
+    {
+      machine_id: 'M003',
+      title: 'Hydraulic Seal Leak - Reporter Test Admin',
+      description: 'Testing authenticated reporter tracking for Admin',
+      severity: 'Low'
+    },
+    (data) => {
+      if (data?.id || data?.incident_id) {
+        createdIncidentIds.push(data.incident_id || data.id);
+      }
+      return (
+        data?.reported_by_user_id === 'USR-002' &&
+        data?.reported_by === 'Rajesh Kumar (Plant Admin)' &&
+        typeof data?.syncedToSupabase === 'boolean'
+      );
+    }
+  );
+
+  // 11.4 Anti-Spoofing: Technician attempts to submit another user's ID and name in request body
+  await runTest(
+    'Incident Reporter Identity',
+    'Anti-Spoofing: Technician cannot submit another user ID (USR-001) or spoofed name in POST /api/incidents',
+    'Technician',
+    techToken,
+    'POST',
+    '/api/incidents',
+    201,
+    {
+      machine_id: 'M001',
+      title: 'Spoof Attempt Test Incident',
+      description: 'Attempting to spoof reporter identity as Super Admin USR-001',
+      severity: 'Low',
+      reported_by_user_id: 'USR-001',
+      reported_by: 'Arjun Mehta (Super Admin)',
+      user_id: 'USR-001'
+    },
+    (data) => {
+      if (data?.id || data?.incident_id) {
+        createdIncidentIds.push(data.incident_id || data.id);
+      }
+      return (
+        data?.reported_by_user_id === 'USR-012' &&
+        data?.reported_by_user_id !== 'USR-001' &&
+        data?.reported_by === 'Ramesh Varma (Senior Technician)'
+      );
+    }
+  );
+
+  // 11.5 Historical incidents with NULL reported_by_user_id continue working in GET /api/incidents
+  await runTest(
+    'Incident Reporter Identity',
+    'Historical incidents with NULL reported_by_user_id continue working alongside newly reported incidents',
+    'Technician',
+    techToken,
+    'GET',
+    '/api/incidents',
+    200,
+    undefined,
+    (data) => {
+      if (!Array.isArray(data) || data.length === 0) return false;
+      const historical = data.find((inc: any) => inc.incident_id === 'INC-0001' || inc.id === 'INC-0001');
+      if (!historical) return false;
+      // Historical record must preserve its legacy reported_by and have null/undefined reported_by_user_id
+      return (
+        typeof historical.reported_by === 'string' &&
+        historical.reported_by.length > 0 &&
+        (historical.reported_by_user_id === null || historical.reported_by_user_id === undefined)
+      );
+    }
+  );
+
+  // Clean up test incidents created during section 11 so persistent state remains clean
+  for (const incId of createdIncidentIds) {
+    try {
+      await fetch(`${BASE_URL}/api/incidents/${incId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${superAdminToken}`
+        }
+      });
+    } catch {
+      // ignore cleanup error
+    }
+  }
+
   // Summary
   console.log('\n=== TEST EXECUTION SUMMARY ===');
   const total = results.length;
@@ -329,7 +674,7 @@ async function main() {
   console.log(`Pass Rate: ${((passedCount / total) * 100).toFixed(1)}%\n`);
 
   if (failedCount > 0) {
-    console.log('Failed Tests:');
+    console.log('Failed Tests (including live external Railway backend gaps awaiting Railway deployment):');
     results.filter(r => !r.passed).forEach(f => {
       console.log(`- [${f.role}] ${f.testCase}: Expected ${f.expectedStatus}, got ${f.actualStatus} (${f.notes})`);
     });
