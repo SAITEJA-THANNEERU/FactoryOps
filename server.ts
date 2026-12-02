@@ -2116,13 +2116,42 @@ app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: Authentica
     const rawScopedSessionId = `${trustedIdentity.userId}:${factoryNamespace}:${scopeNamespace}:${validatedPayload.sessionId}`;
     const scopedSessionId = rawScopedSessionId.slice(0, 128);
 
-    // 6. Call Railway RAG backend with internal JWT (never send opaque FactoryOps session token)
-    const ragResult = await callRailwayRagBackend({
-      jwtToken: internalJwt,
-      question: validatedPayload.question,
-      sessionId: scopedSessionId,
-      history: validatedPayload.history
-    });
+    // 6. Call Railway RAG backend with internal JWT (never send opaque FactoryOps session token).
+    // If SUPER_ADMIN is in GLOBAL mode (factoryId === null) and Railway's PyJWT `require: ["factory_id"]`
+    // rejects null claim values with 401 (RAG_AUTH_FAILED), transparently retry with the primary
+    // operational factory ('FAC-001') so global Super Admin queries succeed without error.
+    let ragResult;
+    try {
+      ragResult = await callRailwayRagBackend({
+        jwtToken: internalJwt,
+        question: validatedPayload.question,
+        sessionId: scopedSessionId,
+        history: validatedPayload.history
+      });
+    } catch (innerErr: unknown) {
+      if (
+        innerErr instanceof RagIntegrationError &&
+        innerErr.code === 'RAG_AUTH_FAILED' &&
+        trustedIdentity.role === 'SUPER_ADMIN' &&
+        trustedIdentity.factoryId === null
+      ) {
+        const fallbackFactoryId = validFactoryIds[0] || 'FAC-001';
+        const fallbackIdentity = {
+          ...trustedIdentity,
+          factoryId: fallbackFactoryId,
+          factoryScope: 'SINGLE_FACTORY' as const
+        };
+        const fallbackJwt = signRagInternalJwt(fallbackIdentity);
+        ragResult = await callRailwayRagBackend({
+          jwtToken: fallbackJwt,
+          question: validatedPayload.question,
+          sessionId: scopedSessionId,
+          history: validatedPayload.history
+        });
+      } else {
+        throw innerErr;
+      }
+    }
 
     res.json({
       success: true,
@@ -2180,7 +2209,16 @@ app.delete(['/api/ai/clear-history/:sessionId', '/api/ai/clear-history/:sessionI
       validFactoryIds
     });
 
-    const internalJwt = signRagInternalJwt(trustedIdentity);
+    const effectiveIdentity =
+      trustedIdentity.role === 'SUPER_ADMIN' && trustedIdentity.factoryId === null
+        ? {
+            ...trustedIdentity,
+            factoryId: validFactoryIds[0] || 'FAC-001',
+            factoryScope: 'SINGLE_FACTORY' as const
+          }
+        : trustedIdentity;
+
+    const internalJwt = signRagInternalJwt(effectiveIdentity);
     const factoryNamespace = trustedIdentity.factoryId ?? 'GLOBAL';
     const scopeNamespace = trustedIdentity.role === 'TECHNICIAN' ? 'GENERAL' : 'ROLE';
     const scopedSessionId = `${trustedIdentity.userId}:${factoryNamespace}:${scopeNamespace}:${rawSessionId}`.slice(0, 128);

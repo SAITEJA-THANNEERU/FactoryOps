@@ -713,11 +713,14 @@ export async function verifyRailwayRagJwtAuth(timeoutMs = 5000): Promise<{
     return { authenticated: false };
   }
 
+  // Note: PyJWT's options={"require": ["factory_id", ...]} in Python treats
+  // `"factory_id": null` as a missing claim (`MissingRequiredClaimError`) and
+  // returns HTTP 401. Use a valid non-null factory context for the auth probe.
   const probeJwt = signRagInternalJwt({
     userId: '__factoryops_probe__',
     role: 'SUPER_ADMIN',
-    factoryId: null,
-    factoryScope: 'GLOBAL',
+    factoryId: 'FAC-001',
+    factoryScope: 'SINGLE_FACTORY',
     queryScope: 'GENERAL'
   });
 
