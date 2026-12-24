@@ -486,6 +486,7 @@ class ApiService {
         healthy?: boolean;
         reachable?: boolean;
         authenticated?: boolean;
+        timedOut?: boolean;
         model: string;
         provider: string;
         status: string;

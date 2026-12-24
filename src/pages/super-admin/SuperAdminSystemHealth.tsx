@@ -19,11 +19,40 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
   const [lastCheck, setLastCheck] = useState<string>(new Date().toLocaleTimeString());
   const [isChecking, setIsChecking] = useState<boolean>(false);
   const [systemStatus, setSystemStatus] = useState<any>(null);
+  const [aiStatus, setAiStatus] = useState<{
+    configured: boolean;
+    healthy?: boolean;
+    reachable?: boolean;
+    authenticated?: boolean;
+    timedOut?: boolean;
+    status: string;
+    message: string;
+    provider?: string;
+  } | null>(null);
 
   const fetchStatus = async () => {
     try {
-      const res = await api.system.getStatus();
-      setSystemStatus(res);
+      const [sysRes, ragRes] = await Promise.allSettled([
+        api.system.getStatus(),
+        api.ai.getStatus()
+      ]);
+      if (sysRes.status === 'fulfilled') {
+        setSystemStatus(sysRes.value);
+      } else {
+        console.error('Failed to query system status:', sysRes.reason);
+      }
+      if (ragRes.status === 'fulfilled') {
+        setAiStatus(ragRes.value);
+      } else {
+        setAiStatus({
+          configured: false,
+          healthy: false,
+          reachable: false,
+          authenticated: false,
+          status: 'degraded',
+          message: 'Unable to reach AI assistant status endpoint.'
+        });
+      }
       setLastCheck(new Date().toLocaleTimeString());
     } catch (e) {
       console.error('Failed to query system status:', e);
@@ -41,12 +70,37 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
   };
 
   const isSupabase = systemStatus?.isSupabaseHealthy === true;
+  const aiReady = aiStatus?.status === 'ready' && aiStatus?.healthy === true && aiStatus?.authenticated === true;
+  const aiStateLabel = !aiStatus
+    ? 'Checking...'
+    : aiReady
+      ? 'Authenticated (Render RAG)'
+      : aiStatus.status === 'unconfigured'
+        ? 'Unconfigured (Secret Missing)'
+        : aiStatus.status === 'auth_mismatch'
+          ? 'Auth Mismatch (Verify Secret)'
+          : aiStatus.timedOut
+            ? 'Waking Up / Timed Out'
+            : 'Unavailable / Degraded';
+  const aiCardLabel = !aiStatus
+    ? 'Checking...'
+    : aiReady
+      ? 'RAG Authenticated'
+      : aiStatus.status === 'unconfigured'
+        ? 'Secret Needed'
+        : aiStatus.status === 'auth_mismatch'
+          ? 'Auth Mismatch'
+          : 'Degraded';
+  const aiDetailsText = !aiStatus
+    ? 'Checking Render FastAPI Advanced RAG service and JWT authentication'
+    : aiStatus.message || 'Render FastAPI Advanced RAG service with internal JWT authentication';
 
   const systemServices = [
     {
       name: 'Core Application & REST API',
       category: 'System Platform',
       status: 'Operational',
+      healthy: true,
       latency: '12 ms',
       uptime: '99.98%',
       details: 'Express API engine with role-based JWT/token authorization'
@@ -55,6 +109,7 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
       name: isSupabase ? 'Supabase Cloud PostgreSQL' : 'Cleaned Dataset Engine',
       category: 'Storage Layer',
       status: isSupabase ? 'Connected (Remote)' : 'Operational (Dataset Mode)',
+      healthy: true,
       latency: isSupabase ? '65 ms' : '2 ms',
       uptime: '100%',
       details: isSupabase
@@ -64,17 +119,17 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
     {
       name: 'AI Operations Copilot (Advanced RAG)',
       category: 'Intelligence Layer',
-      status: systemStatus?.ai?.configured ? 'Active (Railway RAG)' : 'Unconfigured (Secret Missing)',
-      latency: systemStatus?.ai?.configured ? '380 ms' : 'N/A',
-      uptime: systemStatus?.ai?.configured ? '99.95%' : '0%',
-      details: systemStatus?.ai?.configured
-        ? 'Railway FastAPI Advanced RAG service with internal JWT authentication'
-        : 'Set RAG_INTERNAL_JWT_SECRET in server environment to enable live RAG analysis'
+      status: aiStateLabel,
+      healthy: aiReady,
+      latency: aiReady ? 'Live' : 'N/A',
+      uptime: aiReady ? 'Authenticated' : aiStatus?.healthy ? 'Auth Failed' : 'Offline',
+      details: aiDetailsText
     },
     {
       name: 'Telemetry Processing Pipeline',
       category: 'Data Engineering',
       status: 'Operational',
+      healthy: true,
       latency: '18 ms',
       uptime: '99.94%',
       details: `${systemStatus?.activeCounts?.production_records?.toLocaleString() ?? '6,480'} shift production and incident logs parsed`
@@ -145,13 +200,21 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs">
           <span className="text-xs font-medium text-slate-500">AI Copilot</span>
           <div className={`text-xl font-bold mt-1 flex items-center gap-1.5 ${
-            systemStatus?.ai?.configured ? 'text-emerald-700' : 'text-amber-600'
+            aiReady ? 'text-emerald-700' : 'text-amber-600'
           }`}>
             <Radio className="w-5 h-5" />
-            <span>{systemStatus?.ai?.configured ? 'RAG Connected' : 'Secret Needed'}</span>
+            <span>{aiCardLabel}</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
-            {systemStatus?.ai?.configured ? 'Railway Advanced RAG Ready' : 'Set RAG_INTERNAL_JWT_SECRET in env'}
+          <div className="text-[10px] text-slate-500 mt-0.5 truncate" title={aiDetailsText}>
+            {aiReady
+              ? 'Render Advanced RAG Ready'
+              : aiStatus?.status === 'unconfigured'
+                ? 'Set RAG_INTERNAL_JWT_SECRET in env'
+                : aiStatus?.status === 'auth_mismatch'
+                  ? 'Verify RAG_INTERNAL_JWT_SECRET matches Render'
+                  : aiStatus?.healthy
+                    ? 'Health OK, Auth Unverified'
+                    : 'Render Health Check Failed'}
           </div>
         </div>
       </div>
@@ -160,9 +223,9 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
       <div className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">Platform Core Services</h2>
-          <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            All Services Healthy
+          <span className={`text-xs font-medium flex items-center gap-1 ${aiReady || !aiStatus ? 'text-emerald-700' : 'text-amber-700'}`}>
+            <span className={`w-2 h-2 rounded-full ${aiReady || !aiStatus ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {aiReady || !aiStatus ? 'All Services Healthy' : 'AI Service Needs Attention'}
           </span>
         </div>
 
@@ -184,8 +247,12 @@ export const SuperAdminSystemHealthPage: React.FC = () => {
                   <td className="py-3 px-4 font-semibold text-slate-900">{svc.name}</td>
                   <td className="py-3 px-4 text-slate-600">{svc.category}</td>
                   <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                      svc.healthy
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${svc.healthy ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                       {svc.status}
                     </span>
                   </td>

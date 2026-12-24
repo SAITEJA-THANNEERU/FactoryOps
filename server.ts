@@ -2035,28 +2035,40 @@ app.get(['/api/ai/status', '/api/ai/status/'], async (_req: Request, res: Respon
     ? await verifyRailwayRagJwtAuth()
     : { authenticated: false };
   const ready = jwtConfigured && health.healthy && authCheck.authenticated;
+  const authRejected = authCheck.statusCode === 401 || authCheck.statusCode === 403;
+
+  const status = ready
+    ? 'ready'
+    : !jwtConfigured
+      ? 'unconfigured'
+      : !health.healthy || !authRejected
+        ? 'degraded'
+        : 'auth_mismatch';
+
+  const message = ready
+    ? 'FactoryOps Advanced RAG backend on Render is authenticated and ready.'
+    : !jwtConfigured
+      ? 'RAG_INTERNAL_JWT_SECRET is missing from the server environment. Configure it to enable AI assistant queries.'
+      : !health.healthy
+        ? health.timedOut
+          ? 'The Render Advanced RAG backend is waking up or timed out during health check. Please wait a moment and try again.'
+          : 'AI assistant backend health check failed. Please verify the Render RAG service.'
+        : authRejected
+          ? 'RAG_INTERNAL_JWT_SECRET does not match the Render RAG service. Update the secret to match Render.'
+          : authCheck.timedOut
+            ? 'The Render Advanced RAG backend responded to /health, but authentication verification timed out. Please retry shortly.'
+            : 'The Render Advanced RAG backend responded to /health, but authentication could not be verified. Please retry shortly.';
 
   res.json({
     configured: jwtConfigured,
     healthy: health.healthy,
     reachable: health.reachable,
     authenticated: authCheck.authenticated,
+    ...(health.timedOut || authCheck.timedOut ? { timedOut: true } : {}),
     model: 'FactoryOps Advanced RAG',
-    provider: 'Railway FastAPI RAG Backend',
-    status: ready
-      ? 'ready'
-      : !jwtConfigured
-        ? 'unconfigured'
-        : !health.healthy
-          ? 'degraded'
-          : 'auth_mismatch',
-    message: ready
-      ? 'FactoryOps Advanced RAG backend is authenticated and ready.'
-      : !jwtConfigured
-        ? 'RAG_INTERNAL_JWT_SECRET is missing from the server environment. Configure it to enable AI assistant queries.'
-        : !health.healthy
-          ? 'AI assistant backend health check failed. Please verify the Railway RAG service.'
-          : 'RAG_INTERNAL_JWT_SECRET does not match the Railway RAG service. Update the secret to match Railway.'
+    provider: 'Render FastAPI RAG Backend',
+    status,
+    message
   });
 });
 
@@ -2081,7 +2093,7 @@ app.get(
 );
 
 // ==========================================
-// AI CHATBOT & ADVANCED RAG GATEWAY (RAILWAY)
+// AI CHATBOT & ADVANCED RAG GATEWAY (RENDER)
 // ==========================================
 app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -2116,8 +2128,8 @@ app.post(['/api/ai/chat', '/api/ai/chat/'], authenticate, async (req: Authentica
     const rawScopedSessionId = `${trustedIdentity.userId}:${factoryNamespace}:${scopeNamespace}:${validatedPayload.sessionId}`;
     const scopedSessionId = rawScopedSessionId.slice(0, 128);
 
-    // 6. Call Railway RAG backend with internal JWT (never send opaque FactoryOps session token).
-    // If SUPER_ADMIN is in GLOBAL mode (factoryId === null) and Railway's PyJWT `require: ["factory_id"]`
+    // 6. Call Render RAG backend with internal JWT (never send opaque FactoryOps session token).
+    // If SUPER_ADMIN is in GLOBAL mode (factoryId === null) and Render's PyJWT `require: ["factory_id"]`
     // rejects null claim values with 401 (RAG_AUTH_FAILED), transparently retry with the primary
     // operational factory ('FAC-001') so global Super Admin queries succeed without error.
     let ragResult;

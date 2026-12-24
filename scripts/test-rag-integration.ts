@@ -1,9 +1,9 @@
 /**
- * End-to-End & Integration Verification Suite for FactoryOps -> Railway Advanced RAG
+ * End-to-End & Integration Verification Suite for FactoryOps -> Render Advanced RAG
  * Covers:
- *  - Section 14 Tests 1-10 against both a faithful local Railway simulator (verifying full Express JWT,
+ *  - Section 14 Tests 1-10 against both a faithful local Render simulator (verifying full Express JWT,
  *    routing, session isolation, and all error-handling paths 401/403/422/429/500/503/timeout/unavailable)
- *    AND live Railway endpoint checks (/health + /api/ai/status + live /api/ai/chat).
+ *    AND live Render endpoint checks (/health + /api/ai/status + live /api/ai/chat).
  */
 import http from 'http';
 import crypto from 'crypto';
@@ -37,15 +37,15 @@ function record(name: string, passed: boolean, details: string) {
 async function runSuite() {
   console.log('=== FACTORYOPS ADVANCED RAG INTEGRATION VERIFICATION ===\n');
 
-  // 1. Live Railway Health & Express /api/ai/status check
+  // 1. Live Render Health & Express /api/ai/status check
   const liveHealth = await checkRailwayRagHealth();
   record(
-    'Live Railway /health connectivity',
+    'Live Render /health connectivity',
     liveHealth.reachable && liveHealth.healthy,
     `reachable=${liveHealth.reachable}, healthy=${liveHealth.healthy}, status=${liveHealth.statusCode}`
   );
 
-  // 2. Start faithful local mock Railway RAG server to test full Express JWT signing,
+  // 2. Start faithful local mock Render RAG server to test full Express JWT signing,
   //    payload schema, conversational memory, RBAC scopes, and every error mode (401/403/422/429/500/unavailable)
   const testSecret = crypto.randomBytes(32).toString('hex');
   const prevSecret = process.env.RAG_INTERNAL_JWT_SECRET;
@@ -104,7 +104,7 @@ async function runSuite() {
       return;
     }
 
-    // Verify internal JWT exactly as Railway src/auth.py does
+    // Verify internal JWT exactly as Render src/auth.py does
     const authHeader = req.headers.authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -336,7 +336,7 @@ async function runSuite() {
       `SA=${saIdentity.factoryScope}, TECH_SCOPE=${techPersonalIdentity.queryScope}, TECH_PROD="${techProdResp.answer}"`
     );
 
-    // TEST 10 - Simulated Railway error handling (401, 403, 422, 429, 500, 503, timeout, invalid_json, empty_answer, unreachable)
+    // TEST 10 - Simulated Render error handling (401, 403, 422, 429, 500, 503, timeout, invalid_json, empty_answer, unreachable)
     const errorModes: Array<[MockMode, number, string]> = [
       ['401', 502, 'RAG_AUTH_FAILED'],
       ['403', 403, 'RAG_FORBIDDEN'],
@@ -381,7 +381,7 @@ async function runSuite() {
   } catch (e: any) {
     unavailMatched = e instanceof RagIntegrationError && e.statusCode === 503 && e.code === 'RAG_UNAVAILABLE';
   }
-  record('TEST 10 - Unavailable Railway service handling (503 RAG_UNAVAILABLE)', unavailMatched, 'Graceful 503 error returned');
+  record('TEST 10 - Unavailable Render service handling (503 RAG_UNAVAILABLE)', unavailMatched, 'Graceful 503 error returned');
 
   // Restore env
   if (prevSecret === undefined) delete process.env.RAG_INTERNAL_JWT_SECRET;

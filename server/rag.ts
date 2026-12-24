@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 
-export const DEFAULT_RAG_API_URL = 'https://rag-backend-production-86065391.up.railway.app';
+export const DEFAULT_RAG_API_URL = 'https://rag-advanced.onrender.com';
 export const RAG_JWT_ALGORITHM = 'HS256' as const;
 export const RAG_JWT_ISSUER = 'factoryops-express';
 export const RAG_JWT_AUDIENCE = 'factoryops-rag';
@@ -479,7 +479,7 @@ export async function callRailwayRagBackend(params: {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  // Send strictly the documented ChatRequest fields expected by Railway /chat
+  // Send strictly the documented ChatRequest fields expected by Render /chat
   const requestBody = {
     session_id: params.sessionId,
     question: params.question
@@ -503,7 +503,7 @@ export async function callRailwayRagBackend(params: {
       throw new RagIntegrationError(
         504,
         'RAG_TIMEOUT',
-        'The AI assistant request timed out. Please try again.'
+        'The AI assistant request timed out. If the Render service is waking from a cold start, please wait a moment and try again.'
       );
     }
     console.error(`[RAG] Service unreachable: ${err?.message || 'network error'}`);
@@ -536,7 +536,7 @@ export async function callRailwayRagBackend(params: {
       throw new RagIntegrationError(
         502,
         'RAG_AUTH_FAILED',
-        'AI assistant authentication failed. Verify RAG_INTERNAL_JWT_SECRET matches the Railway RAG service.'
+        'AI assistant authentication failed. Verify RAG_INTERNAL_JWT_SECRET matches the Render RAG service.'
       );
     }
 
@@ -667,10 +667,11 @@ export async function clearRailwayRagSession(params: {
   }
 }
 
-export async function checkRailwayRagHealth(timeoutMs = 5000): Promise<{
+export async function checkRailwayRagHealth(timeoutMs = 10_000): Promise<{
   reachable: boolean;
   healthy: boolean;
   statusCode?: number;
+  timedOut?: boolean;
 }> {
   const ragApiUrl = getRagApiUrl();
   if (!/^https?:\/\/.+/.test(ragApiUrl)) {
@@ -690,19 +691,23 @@ export async function checkRailwayRagHealth(timeoutMs = 5000): Promise<{
       return { reachable: true, healthy: false, statusCode: res.status };
     }
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    const isHealthy = body?.status === 'healthy' || body?.status === 'ok' || res.ok;
+    const isHealthy = body?.status === 'healthy' || body?.status === 'ok';
     return { reachable: true, healthy: Boolean(isHealthy), statusCode: res.status };
-  } catch {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return { reachable: false, healthy: false, timedOut: true };
+    }
     return { reachable: false, healthy: false };
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
-export async function verifyRailwayRagJwtAuth(timeoutMs = 5000): Promise<{
+export async function verifyRailwayRagJwtAuth(timeoutMs = 10_000): Promise<{
   authenticated: boolean;
   statusCode?: number;
   detail?: string;
+  timedOut?: boolean;
 }> {
   if (!isRagJwtSecretConfigured()) {
     return { authenticated: false };
@@ -750,7 +755,10 @@ export async function verifyRailwayRagJwtAuth(timeoutMs = 5000): Promise<{
       }
     }
     return { authenticated: res.ok, statusCode: res.status, ...(detail ? { detail } : {}) };
-  } catch {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return { authenticated: false, timedOut: true };
+    }
     return { authenticated: false };
   } finally {
     clearTimeout(timeoutId);
@@ -774,15 +782,18 @@ export interface RagAuthDiagnosticSummary {
     claimKeys: string[];
   } | null;
   ragApiUrl: string;
-  railwayHealth: {
+  ragApiUrlSource: 'env' | 'default';
+  ragHealth: {
     reachable: boolean;
     healthy: boolean;
     statusCode?: number;
+    timedOut?: boolean;
   };
-  railwayAuthProbe: {
+  ragAuthProbe: {
     authenticated: boolean;
     statusCode?: number;
     detail?: string;
+    timedOut?: boolean;
   };
 }
 
@@ -846,9 +857,10 @@ export async function getRagAuthDiagnostics(): Promise<RagAuthDiagnosticSummary>
     }
   }
 
-  const railwayHealth = await checkRailwayRagHealth();
-  const railwayAuthProbe =
-    secretExists && railwayHealth.healthy
+  const envUrlConfigured = typeof process.env.RAG_API_URL === 'string' && process.env.RAG_API_URL.trim().length > 0;
+  const ragHealth = await checkRailwayRagHealth();
+  const ragAuthProbe =
+    secretExists && ragHealth.healthy
       ? await verifyRailwayRagJwtAuth()
       : { authenticated: false };
 
@@ -861,7 +873,8 @@ export async function getRagAuthDiagnostics(): Promise<RagAuthDiagnosticSummary>
     jwtSigningUsesConfiguredSecret,
     jwtCompatibility,
     ragApiUrl: getRagApiUrl(),
-    railwayHealth,
-    railwayAuthProbe
+    ragApiUrlSource: envUrlConfigured ? 'env' : 'default',
+    ragHealth,
+    ragAuthProbe
   };
 }

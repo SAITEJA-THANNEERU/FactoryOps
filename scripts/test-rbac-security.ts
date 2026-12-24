@@ -360,9 +360,9 @@ async function main() {
     });
   }
 
-  // Live HTTP test: Super Admin global factory query against /api/ai/chat (tests live Railway compatibility)
+  // Live HTTP test: Super Admin global factory query against /api/ai/chat (tests live Render compatibility)
   await runTest(
-    'Phase 1 - Super Admin Context (Live Railway)',
+    'Phase 1 - Super Admin Context (Live Render)',
     'Super Admin global factory query (/api/ai/chat with factory_id=null)',
     'Super Admin',
     superAdminToken,
@@ -674,7 +674,7 @@ async function main() {
   console.log(`Pass Rate: ${((passedCount / total) * 100).toFixed(1)}%\n`);
 
   if (failedCount > 0) {
-    console.log('Failed Tests (including live external Railway backend gaps awaiting Railway deployment):');
+    console.log('Failed Tests (including live external Render backend gaps if unreachable or unauthenticated):');
     results.filter(r => !r.passed).forEach(f => {
       console.log(`- [${f.role}] ${f.testCase}: Expected ${f.expectedStatus}, got ${f.actualStatus} (${f.notes})`);
     });

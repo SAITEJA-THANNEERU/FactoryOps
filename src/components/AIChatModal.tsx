@@ -89,6 +89,8 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [aiHealthy, setAiHealthy] = useState<boolean | null>(null);
   const [aiAuthenticated, setAiAuthenticated] = useState<boolean | null>(null);
+  const [aiStatus, setAiStatus] = useState<string | null>(null);
+  const [aiStatusMessage, setAiStatusMessage] = useState<string | null>(null);
   const [chatSessionId, setChatSessionId] = useState<string>(
     () => `factoryops-session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
@@ -122,8 +124,10 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
       .then(status => {
         if (!cancelled) {
           setAiConfigured(status.configured);
-          setAiHealthy(status.healthy ?? true);
-          setAiAuthenticated(status.authenticated ?? true);
+          setAiHealthy(status.healthy ?? false);
+          setAiAuthenticated(status.authenticated ?? false);
+          setAiStatus(status.status ?? null);
+          setAiStatusMessage(status.message ?? null);
         }
       })
       .catch(() => {
@@ -131,6 +135,8 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
           setAiConfigured(false);
           setAiHealthy(false);
           setAiAuthenticated(false);
+          setAiStatus('degraded');
+          setAiStatusMessage('Unable to check AI assistant status. Please retry shortly.');
         }
       });
 
@@ -399,7 +405,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
         </div>
 
         {/* AI Configuration / Service Health Warning Banner */}
-        {aiConfigured === false && (
+        {aiConfigured === false && aiStatus === 'unconfigured' && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
             <div className="leading-tight">
@@ -411,15 +417,16 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
             </div>
           </div>
         )}
-        {aiConfigured === true && aiHealthy === false && (
+        {aiStatus === 'degraded' && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
             <div className="leading-tight">
-              <strong>AI Assistant service temporarily unreachable:</strong> The Railway Advanced RAG backend health check failed. Please try again shortly.
+              <strong>AI Assistant service temporarily unavailable:</strong>{' '}
+              {aiStatusMessage || 'The Render Advanced RAG backend could not be verified. Please try again shortly.'}
             </div>
           </div>
         )}
-        {aiConfigured === true && aiHealthy === true && aiAuthenticated === false && (
+        {aiConfigured === true && aiHealthy === true && aiAuthenticated === false && aiStatus === 'auth_mismatch' && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex items-start gap-2 shrink-0">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
             <div className="leading-tight">
@@ -427,7 +434,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
               <code className="bg-amber-100 px-1 py-0.5 rounded text-[10px] font-mono">
                 RAG_INTERNAL_JWT_SECRET
               </code>{' '}
-              on the Express server does not match the Railway RAG service. Update it in environment secrets so both match.
+              on the Express server does not match the Render RAG service. Update it in environment secrets so both match.
             </div>
           </div>
         )}
