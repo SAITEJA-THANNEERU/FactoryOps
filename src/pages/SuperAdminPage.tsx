@@ -9,6 +9,7 @@ import { SuperAdminUsersPage } from './super-admin/SuperAdminUsers.tsx';
 import { SuperAdminSystemHealthPage } from './super-admin/SuperAdminSystemHealth.tsx';
 import { SuperAdminBenchmarkingPage } from './super-admin/SuperAdminBenchmarking.tsx';
 import { SuperAdminSettingsPage } from './super-admin/SuperAdminSettings.tsx';
+import { GuardianPage } from './GuardianPage.tsx';
 
 export const SuperAdminPage: React.FC = () => {
   const { currentPath, factoryDetailId } = useRouter();
@@ -36,6 +37,10 @@ export const SuperAdminPage: React.FC = () => {
 
     if (currentPath.startsWith('/super-admin/settings')) {
       return <SuperAdminSettingsPage />;
+    }
+
+    if (currentPath.startsWith('/super-admin/guardian')) {
+      return <GuardianPage />;
     }
 
     // Default to Executive Overview & Role Dashboards

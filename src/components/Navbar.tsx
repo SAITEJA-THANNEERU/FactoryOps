@@ -14,7 +14,8 @@ import {
   Activity,
   Settings,
   CalendarCheck,
-  Package
+  Package,
+  Shield
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -34,7 +35,8 @@ export const Navbar: React.FC = () => {
           { path: '/machines', label: 'Assigned Machines', icon: Cpu },
           { path: '/maintenance', label: 'Maintenance', icon: Wrench },
           { path: '/incidents', label: 'Incidents', icon: AlertTriangle },
-          { path: '/sops', label: 'SOPs', icon: BookOpen }
+          { path: '/sops', label: 'SOPs', icon: BookOpen },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'PRODUCTION_PLANNER':
@@ -46,7 +48,8 @@ export const Navbar: React.FC = () => {
           { path: '/production', label: 'Production', icon: TrendingUp },
           { path: '/analytics', label: 'Production Analysis', icon: BarChart3 },
           { path: '/machines', label: 'Machine Performance', icon: Cpu },
-          { path: '/work-orders', label: 'Work Orders', icon: ClipboardList }
+          { path: '/work-orders', label: 'Work Orders', icon: ClipboardList },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'MANAGER_SUPERVISOR':
@@ -61,13 +64,15 @@ export const Navbar: React.FC = () => {
           { path: '/incidents', label: 'Incidents', icon: AlertTriangle },
           { path: '/work-orders', label: 'Work Orders', icon: ClipboardList },
           { path: '/quality', label: 'Quality', icon: CheckCircle2 },
-          { path: '/sops', label: 'SOPs', icon: BookOpen }
+          { path: '/sops', label: 'SOPs', icon: BookOpen },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'SUPER_ADMIN':
         return [
           { path: '/dashboard', label: 'Reserved Dashboard', icon: LayoutDashboard },
-          { path: '/super-admin/overview', label: 'Multi-Plant Overview', icon: Activity }
+          { path: '/super-admin/overview', label: 'Multi-Plant Overview', icon: Activity },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'ADMIN':
@@ -85,7 +90,8 @@ export const Navbar: React.FC = () => {
           { path: '/quality', label: 'Quality', icon: CheckCircle2 },
           { path: '/sops', label: 'SOPs', icon: BookOpen },
           { path: '/data-quality', label: 'Data Quality', icon: Activity },
-          { path: '/admin', label: 'Administration', icon: Settings }
+          { path: '/admin', label: 'Administration', icon: Settings },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
     }
   };

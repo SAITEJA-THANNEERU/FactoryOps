@@ -20,7 +20,9 @@ export type AppRoute =
   | '/my-attendance'
   | '/admin-attendance'
   | '/team-attendance'
-  | '/super-admin/overview';
+  | '/guardian'
+  | '/super-admin/overview'
+  | '/super-admin/guardian';
 
 export interface RolePermissions {
   allowedRoutes: AppRoute[];
@@ -65,7 +67,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/analytics',
       '/sops',
       '/data-quality',
-      '/admin'
+      '/admin',
+      '/guardian',
+      '/super-admin/guardian'
     ],
     canManageUsers: true,
     canConfigureLocation: true,
@@ -104,7 +108,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/quality',
       '/sops',
       '/data-quality',
-      '/admin'
+      '/admin',
+      '/guardian'
     ],
     canManageUsers: true,
     canConfigureLocation: true,
@@ -143,7 +148,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/quality',
       '/sops',
       '/data-quality',
-      '/admin'
+      '/admin',
+      '/guardian'
     ],
     canManageUsers: true,
     canConfigureLocation: true,
@@ -179,7 +185,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/incidents',
       '/work-orders',
       '/quality',
-      '/sops'
+      '/sops',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -215,7 +222,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/incidents',
       '/work-orders',
       '/quality',
-      '/sops'
+      '/sops',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -251,7 +259,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/incidents',
       '/work-orders',
       '/quality',
-      '/sops'
+      '/sops',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -285,7 +294,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/production',
       '/analytics',
       '/machines',
-      '/work-orders'
+      '/work-orders',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -319,7 +329,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/production',
       '/analytics',
       '/machines',
-      '/work-orders'
+      '/work-orders',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -357,7 +368,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/machines',
       '/maintenance',
       '/incidents',
-      '/sops'
+      '/sops',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,
@@ -395,7 +407,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
       '/machines',
       '/maintenance',
       '/incidents',
-      '/sops'
+      '/sops',
+      '/guardian'
     ],
     canManageUsers: false,
     canConfigureLocation: false,

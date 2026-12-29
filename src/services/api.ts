@@ -110,7 +110,12 @@ class ApiService {
     }
 
     if (!response.ok) {
-      throw new Error(data?.error || `Request failed with status ${response.status}`);
+      const apiError = new Error(data?.error || `Request failed with status ${response.status}`) as Error & { status?: number; code?: string };
+      apiError.status = response.status;
+      if (typeof data?.code === 'string') {
+        apiError.code = data.code;
+      }
+      throw apiError;
     }
 
     return data as T;
@@ -530,6 +535,19 @@ class ApiService {
         `/api/ai/clear-history/${encodeURIComponent(sessionId)}`,
         { method: 'DELETE' }
       );
+    }
+  };
+
+  // --- FactoryOps Guardian SSO Bridge ---
+  public guardian = {
+    getConfig: async (): Promise<{ guardianUrl: string; configured: boolean }> => {
+      return this.request<{ guardianUrl: string; configured: boolean }>('/api/guardian/config');
+    },
+    getBridgeToken: async (): Promise<{ token: string; expiresIn: number; guardianUrl: string }> => {
+      return this.request<{ token: string; expiresIn: number; guardianUrl: string }>('/api/guardian/bridge-token', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
     }
   };
 

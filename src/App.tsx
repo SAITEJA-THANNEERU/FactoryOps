@@ -26,6 +26,7 @@ import { AdminPage } from './pages/AdminPage.tsx';
 import { InventoryPage } from './pages/InventoryPage.tsx';
 import { AttendanceHubPage } from './pages/AttendanceHubPage.tsx';
 import { MyAssignedTasksPage } from './pages/MyAssignedTasksPage.tsx';
+import { GuardianPage } from './pages/GuardianPage.tsx';
 import { AIChatLauncher } from './components/AIChatLauncher.tsx';
 
 import { RefreshCw, Factory as FactoryIcon, ShieldAlert } from 'lucide-react';
@@ -52,7 +53,9 @@ const AppContent: React.FC = () => {
       }
 
       if (user.role === 'SUPER_ADMIN' && !inspectingFactory) {
-        if (!currentPath.startsWith('/super-admin')) {
+        if (currentPath === '/guardian') {
+          navigate('/super-admin/guardian');
+        } else if (!currentPath.startsWith('/super-admin')) {
           navigate('/super-admin/overview');
         }
       } else {
@@ -147,6 +150,8 @@ const AppContent: React.FC = () => {
       case '/admin-attendance':
       case '/team-attendance':
         return <AttendanceHubPage />;
+      case '/guardian':
+        return <GuardianPage />;
       default:
         return <DashboardPage />;
     }

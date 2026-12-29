@@ -6,7 +6,8 @@ import {
   Users,
   ShieldCheck,
   BarChart3,
-  Settings
+  Settings,
+  Shield
 } from 'lucide-react';
 
 export const SuperAdminNavbar: React.FC = () => {
@@ -17,6 +18,7 @@ export const SuperAdminNavbar: React.FC = () => {
     { path: '/super-admin/factories', label: 'Factory Management', icon: Building2 },
     { path: '/super-admin/users', label: 'Tenant Users', icon: Users },
     { path: '/super-admin/system-health', label: 'System Health & IoT', icon: ShieldCheck },
+    { path: '/super-admin/guardian', label: 'Guardian', icon: Shield },
     { path: '/super-admin/benchmarking', label: 'Benchmarking Analytics', icon: BarChart3 },
     { path: '/super-admin/settings', label: 'Settings', icon: Settings },
   ];

@@ -58,6 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshUser();
 
     const handleUnauthorized = () => {
+      window.dispatchEvent(new CustomEvent('factoryops:logout'));
       setUser(null);
       setActiveFactory(null);
       setInspectingFactory(null);
@@ -93,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     setIsLoading(true);
+    window.dispatchEvent(new CustomEvent('factoryops:logout'));
     try {
       await api.auth.logout();
     } finally {

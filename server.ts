@@ -40,6 +40,13 @@ import {
   validateRagChatRequestBody,
   verifyRailwayRagJwtAuth
 } from './server/rag.ts';
+import {
+  GuardianIntegrationError,
+  getGuardianAppUrl,
+  isGuardianBridgeSecretConfigured,
+  signGuardianBridgeJwt,
+  validateGuardianBridgeRequestBody
+} from './server/guardian.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -273,7 +280,7 @@ app.post(['/api/auth/login', '/api/auth/login/'], (req: Request, res: Response):
 // Registration endpoint (Manager / Supervisor, Technician, Production Planner ONLY)
 const ALLOWED_PUBLIC_ROLES: UserRole[] = ['MANAGER_SUPERVISOR', 'TECHNICIAN', 'PRODUCTION_PLANNER'];
 
-app.post(['/api/auth/register', '/api/auth/register/'], (req: Request, res: Response): void => {
+app.post(['/api/auth/register', '/api/auth/register/'], async (req: Request, res: Response): Promise<void> => {
   const { name, email, password, role, factory_id } = req.body || {};
 
   // 1. Strict Role Authorization: Reject ADMIN and SUPER_ADMIN
@@ -350,6 +357,7 @@ app.post(['/api/auth/register', '/api/auth/register/'], (req: Request, res: Resp
     email: trimmedEmail,
     role: role as UserRole,
     factory_id: assignedFactoryId,
+    factory_name: factory?.name || 'Apex Precision Manufacturing',
     status: 'active' as const,
     created_at: new Date().toISOString(),
     password_hash,
@@ -357,6 +365,12 @@ app.post(['/api/auth/register', '/api/auth/register/'], (req: Request, res: Resp
   };
 
   db.users.push(newUser);
+  db.persist();
+
+  const syncResult = await supabaseAdapter.syncUserToSupabase(newUser);
+  if (!syncResult.syncedToSupabase) {
+    console.warn(`[API /api/auth/register] Supabase user sync skipped/failed for ${newUser.id}: ${syncResult.supabaseError || 'unknown error'}`);
+  }
 
   // Log user registration event
   logAuditEvent(req, 'USER_REGISTERED', 'User', newUser.id, `User ${newUser.name} (${newUser.role}) registered an account`, newUser).catch(() => {});
@@ -368,7 +382,7 @@ app.post(['/api/auth/register', '/api/auth/register/'], (req: Request, res: Resp
     email: newUser.email,
     role: newUser.role,
     factory_id: newUser.factory_id,
-    factory_name: factory?.name || 'Apex Precision Manufacturing',
+    factory_name: newUser.factory_name,
     status: newUser.status,
     created_at: newUser.created_at
   };
@@ -377,7 +391,8 @@ app.post(['/api/auth/register', '/api/auth/register/'], (req: Request, res: Resp
     success: true,
     message: 'Account registered successfully. You can now sign in with your credentials.',
     user: safeUser,
-    factory: factory || null
+    factory: factory || null,
+    syncedToSupabase: syncResult.syncedToSupabase
   });
 });
 
@@ -2255,6 +2270,71 @@ app.delete(['/api/ai/clear-history/:sessionId', '/api/ai/clear-history/:sessionI
       return;
     }
     res.status(502).json({ success: false, error: 'Unable to clear AI conversation history.' });
+  }
+});
+
+// ==========================================
+// FACTORYOPS GUARDIAN SSO BRIDGE ROUTES
+// ==========================================
+
+app.get(['/api/guardian/config', '/api/guardian/config/'], authenticate, (_req: AuthenticatedRequest, res: Response): void => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+
+  try {
+    const guardianUrl = getGuardianAppUrl();
+    const configured = isGuardianBridgeSecretConfigured();
+    res.json({
+      guardianUrl,
+      configured
+    });
+  } catch (err: unknown) {
+    if (err instanceof GuardianIntegrationError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to load Guardian configuration.' });
+  }
+});
+
+app.post(['/api/guardian/bridge-token', '/api/guardian/bridge-token/'], authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+
+  try {
+    validateGuardianBridgeRequestBody(req.body);
+
+    const authenticatedUserId = req.user?.id;
+    if (!authenticatedUserId) {
+      res.status(401).json({ error: 'Unauthorized: Authenticated session user is required.' });
+      return;
+    }
+
+    const issued = signGuardianBridgeJwt(authenticatedUserId);
+
+    await logAuditEvent(
+      req,
+      'GUARDIAN_BRIDGE_TOKEN_ISSUED',
+      'GuardianSSO',
+      authenticatedUserId,
+      `Issued short-lived Guardian SSO bridge token for user ${req.user?.name || authenticatedUserId}`
+    );
+
+    res.json({
+      token: issued.token,
+      expiresIn: issued.expiresIn,
+      guardianUrl: issued.guardianUrl
+    });
+  } catch (err: unknown) {
+    if (err instanceof GuardianIntegrationError) {
+      res.status(err.statusCode).json({
+        error: err.message,
+        code: err.code
+      });
+      return;
+    }
+    console.error('[API /api/guardian/bridge-token] Unexpected error issuing bridge token');
+    res.status(500).json({ error: 'Failed to issue Guardian SSO bridge token.' });
   }
 });
 

@@ -22,6 +22,7 @@ import {
   Sparkles,
   Users,
   ShieldCheck,
+  Shield,
   Package
 } from 'lucide-react';
 
@@ -62,7 +63,8 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           { path: '/machines', label: 'Assigned Machines', icon: Cpu },
           { path: '/maintenance', label: 'Maintenance', icon: Wrench },
           { path: '/incidents', label: 'Incidents', icon: AlertTriangle },
-          { path: '/sops', label: 'SOPs', icon: BookOpen }
+          { path: '/sops', label: 'SOPs', icon: BookOpen },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'PRODUCTION_PLANNER':
@@ -75,7 +77,8 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           { path: '/analytics', label: 'Production Analysis', icon: BarChart3 },
           { path: '/machines', label: 'Machine Performance', icon: Cpu },
           { path: '/operations', label: 'Downtime Analysis', icon: Activity },
-          { path: '/work-orders', label: 'Work Orders', icon: ClipboardList }
+          { path: '/work-orders', label: 'Work Orders', icon: ClipboardList },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'MANAGER_SUPERVISOR':
@@ -91,7 +94,8 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           { path: '/incidents', label: 'Incidents', icon: AlertTriangle },
           { path: '/work-orders', label: 'Work Orders', icon: ClipboardList },
           { path: '/quality', label: 'Quality', icon: CheckCircle2 },
-          { path: '/sops', label: 'SOPs', icon: BookOpen }
+          { path: '/sops', label: 'SOPs', icon: BookOpen },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
 
       case 'SUPER_ADMIN':
@@ -100,6 +104,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           { path: '/super-admin/factories', label: 'Factory Management', icon: Building2 },
           { path: '/super-admin/users', label: 'Tenant Users', icon: Users },
           { path: '/super-admin/system-health', label: 'System Health & IoT', icon: ShieldCheck },
+          { path: '/super-admin/guardian', label: 'Guardian', icon: Shield },
           { path: '/super-admin/benchmarking', label: 'Benchmarking Analytics', icon: BarChart3 },
           { path: '/super-admin/settings', label: 'Settings', icon: Settings },
           { path: '/dashboard', label: 'Reserved Tenant View', icon: Activity }
@@ -120,7 +125,8 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           { path: '/quality', label: 'Quality', icon: CheckCircle2 },
           { path: '/sops', label: 'SOPs', icon: BookOpen },
           { path: '/data-quality', label: 'Data Quality', icon: Activity },
-          { path: '/admin', label: 'Administration', icon: Settings }
+          { path: '/admin', label: 'Administration', icon: Settings },
+          { path: '/guardian', label: 'Guardian', icon: Shield }
         ];
     }
   };

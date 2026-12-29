@@ -1,6 +1,7 @@
+import crypto from 'crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
-import { db } from './db.ts';
+import { db, generateSalt, hashPassword } from './db.ts';
 import type {
   Factory,
   Machine,
@@ -1451,17 +1452,53 @@ export const supabaseAdapter = {
     }));
   },
 
+  async syncUserToSupabase(userRecord: {
+    id: string;
+    name: string;
+    email: string;
+    password_hash?: string;
+    salt?: string;
+    role: string;
+    factory_id?: string | null;
+    factory_name?: string | null;
+    status?: string;
+    created_at?: string;
+  }): Promise<{ syncedToSupabase: boolean; supabaseError?: string }> {
+    try {
+      const payload = {
+        id: userRecord.id,
+        name: userRecord.name,
+        email: userRecord.email,
+        password_hash: userRecord.password_hash ?? null,
+        salt: userRecord.salt ?? null,
+        role: userRecord.role,
+        factory_id: userRecord.factory_id ?? null,
+        factory_name: userRecord.factory_name ?? null,
+        status: userRecord.status || 'active',
+        created_at: userRecord.created_at || new Date().toISOString()
+      };
+      const { error } = await supabase.from('users').upsert(payload, { onConflict: 'id' });
+      if (!error) return { syncedToSupabase: true };
+      return { syncedToSupabase: false, supabaseError: error.message };
+    } catch (err: any) {
+      return { syncedToSupabase: false, supabaseError: err?.message || 'Unknown Supabase sync error' };
+    }
+  },
+
   async createUser(userData: any): Promise<{ user: User; syncedToSupabase: boolean; supabaseError?: string }> {
-    const id = userData.id || `USR-${Date.now().toString().slice(-4)}`;
-    const salt = 'default_salt';
-    const password_hash = 'default_hash';
+    const id = userData.id || `USR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const rawPassword = typeof userData.password === 'string' && userData.password.length > 0
+      ? userData.password
+      : crypto.randomBytes(24).toString('hex');
+    const salt = generateSalt();
+    const password_hash = hashPassword(rawPassword, salt);
     const fId = userData.factory_id || 'FAC-001';
     const factory = db.factories.find(f => f.id === fId);
 
     const newUser: any = {
       id,
       name: userData.name,
-      email: userData.email,
+      email: typeof userData.email === 'string' ? userData.email.trim().toLowerCase() : userData.email,
       password_hash,
       salt,
       role: userData.role,
@@ -1471,16 +1508,7 @@ export const supabaseAdapter = {
       created_at: new Date().toISOString()
     };
 
-    let syncedToSupabase = false;
-    let supabaseError: string | undefined;
-
-    try {
-      const { error } = await supabase.from('users').upsert(newUser, { onConflict: 'id' });
-      if (!error) syncedToSupabase = true;
-      else supabaseError = error.message;
-    } catch (err: any) {
-      supabaseError = err?.message;
-    }
+    const { syncedToSupabase, supabaseError } = await this.syncUserToSupabase(newUser);
 
     db.users.push(newUser);
     db.persist();
