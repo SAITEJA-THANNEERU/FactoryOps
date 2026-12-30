@@ -11,7 +11,7 @@ export const MAX_QUESTION_LENGTH = 2000;
 export const MAX_SESSION_ID_LENGTH = 128;
 export const MAX_HISTORY_ITEMS = 20;
 export const MAX_HISTORY_TEXT_LENGTH = 2000;
-export const RAG_REQUEST_TIMEOUT_MS = 25_000;
+export const RAG_REQUEST_TIMEOUT_MS = 35_000;
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 
@@ -458,12 +458,36 @@ export function signRagInternalJwt(identity: RagTrustedIdentity): string {
   );
 }
 
+function extractAnswerText(parsed: Record<string, unknown>): string | null {
+  const directKeys = ['answer', 'reply', 'response', 'output', 'message', 'text', 'result'];
+  for (const key of directKeys) {
+    const val = parsed[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val;
+    }
+  }
+
+  const nested = parsed.data;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    const nestedRecord = nested as Record<string, unknown>;
+    for (const key of directKeys) {
+      const val = nestedRecord[key];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        return val;
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function callRailwayRagBackend(params: {
   jwtToken: string;
   question: string;
   sessionId: string;
   history?: RagHistoryItem[];
   timeoutMs?: number;
+  _retryAttempt?: number;
 }): Promise<RagChatUpstreamResponse> {
   const ragApiUrl = getRagApiUrl();
   if (!/^https?:\/\/.+/.test(ragApiUrl)) {
@@ -599,20 +623,26 @@ export async function callRailwayRagBackend(params: {
   }
 
   const parsed = data as Record<string, unknown>;
-  const candidateAnswer =
-    typeof parsed.answer === 'string'
-      ? parsed.answer
-      : typeof parsed.reply === 'string'
-        ? parsed.reply
-        : typeof parsed.response === 'string'
-          ? parsed.response
-          : null;
+  const candidateAnswer = extractAnswerText(parsed);
 
-  if (!candidateAnswer || !candidateAnswer.trim()) {
+  if (!candidateAnswer) {
+    const attempt = params._retryAttempt ?? 0;
+    const keyShape = Object.keys(parsed)
+      .map(k => `${k}:${typeof parsed[k]}`)
+      .join(', ');
+    console.warn(`[RAG] Empty answer returned on attempt ${attempt + 1} (keys: ${keyShape || 'none'})`);
+
+    if (attempt < 1) {
+      return callRailwayRagBackend({
+        ...params,
+        _retryAttempt: attempt + 1
+      });
+    }
+
     throw new RagIntegrationError(
       502,
       'RAG_INVALID_RESPONSE',
-      'Received an empty response from the AI assistant.'
+      'The AI assistant returned an empty response for this question. Please rephrase your question or try again.'
     );
   }
 

@@ -7,6 +7,7 @@
   --color-canvas: #FBFEF9;
   --color-charcoal: #191923;
   --color-accent: #0E79B2;
+  --breakpoint-xs: 30rem;
 }
 
 @layer base {

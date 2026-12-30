@@ -65,8 +65,20 @@ interface AIChatModalProps {
 export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => {
   useLockBodyScroll(isOpen);
   const { user, activeFactory } = useAuth();
-  const { machines, incidents, kpis } = useData();
-  const roleSuggestions = useMemo(() => getRoleSuggestions(user?.role), [user?.role]);
+  const { machines, incidents, workOrders, technicianAssignments, sops, kpis } = useData();
+  const roleSuggestions = useMemo(
+    () =>
+      getRoleSuggestions(user?.role, {
+        user,
+        factoryCount: activeFactory ? 1 : undefined,
+        machines,
+        incidents,
+        workOrders,
+        technicianAssignments,
+        sops
+      }),
+    [user, activeFactory, machines, incidents, workOrders, technicianAssignments, sops]
+  );
 
   const firstName = user?.name?.split(' ')[0] || 'Operator';
   const [machineCountStatus, setMachineCountStatus] = useState<MachineCountStatus>('loading');
@@ -214,7 +226,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
         }));
 
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('AI Copilot request timed out. Please check server connection and retry.')), 28000)
+        setTimeout(() => reject(new Error('AI Copilot request timed out. Please check server connection and retry.')), 42000)
       );
 
       const res = await Promise.race([
@@ -296,8 +308,8 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
       <div
         className={`bg-white border border-slate-200/90 shadow-2xl flex flex-col transition-all duration-200 overflow-hidden ${
           isExpanded
-            ? 'w-full h-full sm:w-[760px] sm:h-[86vh] sm:rounded-2xl'
-            : 'w-full h-[92vh] sm:w-[560px] sm:h-[680px] sm:rounded-2xl'
+            ? 'w-full h-full sm:w-[min(880px,92vw)] sm:h-[88vh] sm:rounded-2xl'
+            : 'w-full h-[92vh] sm:w-[min(600px,94vw)] sm:h-[700px] sm:rounded-2xl'
         }`}
       >
         {/* Header */}
@@ -396,9 +408,35 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
 
             {/* Live Telemetry Status */}
             <div className="flex items-center justify-start sm:justify-end sm:pl-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-semibold">
-                <Radio className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Live Telemetry</span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+                  aiStatus === 'ready'
+                    ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
+                    : aiStatus === 'degraded' || aiStatus === 'unconfigured' || aiStatus === 'auth_mismatch'
+                      ? 'bg-amber-50 border-amber-200/80 text-amber-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                }`}
+              >
+                <Radio
+                  className={`w-3.5 h-3.5 ${
+                    aiStatus === 'ready'
+                      ? 'text-emerald-600'
+                      : aiStatus === 'degraded' || aiStatus === 'unconfigured' || aiStatus === 'auth_mismatch'
+                        ? 'text-amber-600'
+                        : 'text-slate-400'
+                  }`}
+                />
+                <span>
+                  {aiStatus === 'ready'
+                    ? 'Live Telemetry'
+                    : aiStatus === 'unconfigured'
+                      ? 'Not Configured'
+                      : aiStatus === 'auth_mismatch'
+                        ? 'Auth Mismatch'
+                        : aiStatus === 'degraded'
+                          ? 'Reconnecting'
+                          : 'Checking Status'}
+                </span>
               </span>
             </div>
           </div>
@@ -440,13 +478,13 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
         )}
 
         {/* Chat Conversation */}
-        <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#f8fafc]">
+        <div className="flex-1 p-4 sm:p-5 overflow-y-auto overflow-x-hidden space-y-4 bg-[#f8fafc]">
           {messages.map(msg => {
             const isUser = msg.role === 'user';
             return (
               <div
                 key={msg.id}
-                className={`flex items-start gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
+                className={`flex items-start gap-2.5 min-w-0 ${isUser ? 'justify-end' : 'justify-start'}`}
               >
                 {!isUser && (
                   <div className="w-8 h-8 rounded-full bg-[#e8f0fe] border border-blue-200/70 text-[#18488a] flex items-center justify-center shrink-0 mt-0.5">
@@ -455,10 +493,10 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
                 )}
 
                 <div
-                  className={`max-w-[82%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-[13px] group relative ${
+                  className={`rounded-2xl px-4 py-3 text-[13px] group relative min-w-0 ${
                     isUser
-                      ? 'bg-[#0b66c3] text-white shadow-xs'
-                      : 'bg-[#f1f5f9] border border-slate-200/90 text-slate-800 shadow-2xs'
+                      ? 'max-w-[82%] sm:max-w-[78%] bg-[#0b66c3] text-white shadow-xs'
+                      : 'max-w-[calc(100%-2.75rem)] bg-[#f1f5f9] border border-slate-200/90 text-slate-800 shadow-2xs'
                   }`}
                 >
                   {/* Message Content */}
@@ -590,8 +628,26 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
 
           {/* Footer */}
           <div className="flex items-center gap-2 text-[11px] text-slate-600 mt-2.5 px-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span>Connected to live plant data (Supabase)</span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                aiStatus === 'ready'
+                  ? 'bg-emerald-500'
+                  : aiStatus === 'degraded' || aiStatus === 'unconfigured' || aiStatus === 'auth_mismatch'
+                    ? 'bg-amber-500'
+                    : 'bg-slate-400'
+              }`}
+            />
+            <span>
+              {aiStatus === 'ready'
+                ? 'Connected to FactoryOps Advanced RAG'
+                : aiStatus === 'degraded'
+                  ? 'AI backend temporarily unavailable'
+                  : aiStatus === 'auth_mismatch'
+                    ? 'AI authentication mismatch detected'
+                    : aiStatus === 'unconfigured'
+                      ? 'AI backend not configured'
+                      : 'Verifying AI backend connection...'}
+            </span>
           </div>
         </div>
       </div>

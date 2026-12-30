@@ -101,9 +101,6 @@ export const SuperAdminHeader: React.FC = () => {
           >
             <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="hidden xs:inline">AI Copilot</span>
-            <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-purple-800/80 text-purple-200 hidden 2xl:inline">
-              Flash
-            </span>
           </button>
 
           {/* Authenticated Role Badge (Read-only security badge) */}
