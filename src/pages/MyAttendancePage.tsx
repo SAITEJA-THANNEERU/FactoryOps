@@ -239,7 +239,7 @@ export const MyAttendancePage: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
           {/* Left: Today's Status */}
-          <div className="lg:col-span-2 space-y-3">
+          <div className="lg:col-span-2 min-w-0 space-y-3">
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <Clock className="w-4 h-4 text-[#0E79B2]" />
               <span className="font-semibold text-slate-800">
@@ -371,8 +371,8 @@ export const MyAttendancePage: React.FC = () => {
       {/* Main Grid: Interactive Monthly Calendar & Attendance History */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Monthly Attendance Calendar */}
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="lg:col-span-2 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <CalendarIcon className="w-5 h-5 text-[#0E79B2]" />
               <h2 className="text-base font-bold text-[#191923]">Monthly Attendance Calendar</h2>
@@ -402,7 +402,7 @@ export const MyAttendancePage: React.FC = () => {
           </div>
 
           {/* Month Summary Bar */}
-          <div className="flex items-center gap-4 text-xs font-semibold pb-1">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-semibold pb-1">
             <span className="text-slate-500">Month Summary:</span>
             <span className="flex items-center gap-1.5 text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -415,7 +415,8 @@ export const MyAttendancePage: React.FC = () => {
           </div>
 
           {/* Calendar Grid */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
+          <div className="border border-slate-200 rounded-xl overflow-x-auto">
+            <div className="min-w-[420px]">
             {/* Weekday Header */}
             <div className="grid grid-cols-7 bg-slate-100/80 border-b border-slate-200 text-center text-[11px] font-bold text-slate-600 py-2">
               <span className="text-rose-600">Sun</span>
@@ -480,6 +481,7 @@ export const MyAttendancePage: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
             </div>
           </div>
         </div>

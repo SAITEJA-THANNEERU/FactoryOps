@@ -339,9 +339,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectMachine }) =
       </button>
 
       {/* Desktop & Tablet Search Bar (sm and up: 640px+) */}
-      <div ref={containerRef} className="hidden sm:flex flex-1 max-w-2xl lg:max-w-3xl xl:max-w-4xl min-w-[200px] md:min-w-[280px] lg:min-w-[360px] mx-2 sm:mx-4 relative">
-        <div className="w-full relative">
-          <Search className="w-4.5 h-4.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div ref={containerRef} className="hidden sm:flex flex-1 min-w-0 max-w-xl xl:max-w-2xl 2xl:max-w-3xl mx-1 sm:mx-2 lg:mx-3 relative">
+        <div className="w-full min-w-0 relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={inputRef}
             type="text"
@@ -353,7 +353,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectMachine }) =
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
             placeholder="Search machines, work orders, incidents... (⌘K)"
-            className="w-full pl-10 pr-16 py-2.5 text-sm bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-[#191923] placeholder-slate-400 focus:outline-hidden focus:border-[#0E79B2] focus:ring-1 focus:ring-[#0E79B2] focus:bg-white transition-all shadow-2xs font-normal"
+            className="w-full pl-9 pr-9 lg:pr-14 py-2 text-xs lg:text-sm bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-[#191923] placeholder-slate-400 focus:outline-hidden focus:border-[#0E79B2] focus:ring-1 focus:ring-[#0E79B2] focus:bg-white transition-all shadow-2xs font-normal truncate"
           />
 
           <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -371,7 +371,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectMachine }) =
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : (
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-slate-500 bg-white border border-slate-200 rounded shadow-2xs select-none">
+              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono text-slate-500 bg-white border border-slate-200 rounded shadow-2xs select-none">
                 ⌘K
               </kbd>
             )}
@@ -380,7 +380,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectMachine }) =
 
         {/* Dropdown Results Box */}
         {isOpen && debouncedQuery && (
-          <div className="absolute top-full left-0 w-full min-w-[340px] sm:min-w-[480px] lg:min-w-[580px] max-w-2xl mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="fixed sm:absolute left-2 right-2 sm:left-0 sm:right-auto top-16 sm:top-full w-auto sm:w-[min(560px,calc(100vw-2rem))] max-w-2xl mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 text-xs">
               {searchResults.length === 0 ? (
                 <div className="p-6 text-center text-slate-400">

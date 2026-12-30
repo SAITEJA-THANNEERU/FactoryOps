@@ -379,7 +379,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         title="Admin Operations Dashboard"
         subtitle="Global Machine Telemetry, Total Production Throughput & Asset Utilization"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onOpenIncidentModal}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#191923]/20 text-[#191923] hover:bg-slate-100 transition-colors shadow-2xs cursor-pointer"
@@ -448,8 +448,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       </div>
 
       {/* Active Filter Pill Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-white rounded-xl border border-[#191923]/10 text-xs shadow-2xs">
-        <div className="flex items-center gap-2 text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white rounded-xl border border-[#191923]/10 text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 text-slate-500 min-w-0">
           <span className="font-bold text-[#191923]">Active Machine Filter:</span>
           <span className="px-2.5 py-1 rounded-md bg-[#0E79B2]/10 text-[#0E79B2] font-mono font-semibold border border-[#0E79B2]/20">
             {selectedMachineFilter === '--' ? `All Machines (${totalRegisteredCount} units)` : selectedMachineFilter}

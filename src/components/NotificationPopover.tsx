@@ -262,10 +262,10 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
       ref={popoverRef}
       role="region"
       aria-label="Operational Notifications"
-      className="absolute right-0 top-full mt-2 w-[380px] sm:w-[480px] bg-white border border-[#191923]/20 rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-slate-800"
+      className="fixed sm:absolute left-2 right-2 sm:left-auto sm:right-0 top-16 sm:top-full mt-1 sm:mt-2 w-auto sm:w-[460px] max-w-[calc(100vw-1rem)] bg-white border border-[#191923]/20 rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-slate-800"
     >
       {/* Header matching reference image */}
-      <div className="bg-[#191923] text-white px-5 py-4 flex items-center justify-between border-b border-white/10">
+      <div className="bg-[#191923] text-white px-4 py-3 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[#0E79B2] shadow-inner">
             <Bell className="w-5 h-5 text-sky-400" />
@@ -317,8 +317,8 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
       </div>
 
       {/* Filter Tabs & Realtime Indicator matching reference image */}
-      <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2">
+      <div className="bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-xs overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setActiveTab('all')}
             className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${

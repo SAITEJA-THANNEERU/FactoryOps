@@ -128,24 +128,24 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="bg-white border-b border-[#191923]/10 text-[#191923] sticky top-0 z-40 shadow-xs">
+    <header className="w-full max-w-full bg-white border-b border-[#191923]/10 text-[#191923] sticky top-0 z-40 shadow-xs">
       {/* Super Admin Inspection Banner if inspecting a specific factory */}
       {inspectingFactory && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-between text-xs text-amber-900">
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 relative">
+        <div className="bg-amber-50 border-b border-amber-200 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-2 w-2 relative shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
             </span>
-            <span className="font-bold uppercase tracking-wider text-amber-800">Inspecting Tenant:</span>
-            <span className="font-bold text-slate-900">{inspectingFactory.name}</span>
-            <span className="hidden sm:inline text-amber-800">
+            <span className="font-bold uppercase tracking-wider text-amber-800 shrink-0">Inspecting:</span>
+            <span className="font-bold text-slate-900 truncate">{inspectingFactory.name}</span>
+            <span className="hidden md:inline text-amber-800 truncate">
               ({inspectingFactory.location} • {inspectingFactory.industry})
             </span>
           </div>
           <button
             onClick={handleBackToSuperAdmin}
-            className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#191923] hover:bg-[#191923]/80 text-white font-medium rounded text-xs transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#191923] hover:bg-[#191923]/80 text-white font-medium rounded text-xs transition-colors shadow-2xs cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to All Factories</span>
@@ -153,13 +153,13 @@ export const Header: React.FC = () => {
         </div>
       )}
 
-      <div className="max-w-[1850px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="w-full max-w-[1850px] mx-auto px-2.5 sm:px-4 lg:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-3 min-w-0">
         {/* Left: Mobile Menu Toggle & Branding */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
           {/* Mobile Navigation Drawer Button (< 1024px) */}
           <button
             onClick={() => setIsMobileNavOpen(true)}
-            className="lg:hidden p-1.5 sm:p-2 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="lg:hidden p-1.5 sm:p-2 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0"
             title="Open Menu"
             aria-label="Open Navigation Menu"
           >
@@ -169,14 +169,14 @@ export const Header: React.FC = () => {
           {/* Logo & Platform Name */}
           <div
             onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group"
+            className="flex items-center gap-2 cursor-pointer group min-w-0 shrink-0"
           >
             <Logo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
-            <div className="flex flex-col">
-              <span className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 font-display leading-none">
+            <div className="flex flex-col min-w-0">
+              <span className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 font-display leading-none whitespace-nowrap">
                 Factory<span className="text-[#0E79B2]">Ops</span>
               </span>
-              <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 tracking-normal font-sans mt-0.5 hidden xs:block truncate max-w-[170px] sm:max-w-none">
+              <span className="text-[10px] font-medium text-slate-500 tracking-normal font-sans mt-0.5 hidden xl:block truncate max-w-[190px] 2xl:max-w-none">
                 Smart Factory Operations & Maintenance Platform
               </span>
             </div>
@@ -184,17 +184,17 @@ export const Header: React.FC = () => {
 
           {/* Plant Context Tag */}
           {activeFactory && (
-            <div className="hidden lg:flex items-center gap-2 pl-3 sm:pl-4 border-l border-slate-200">
+            <div className="hidden lg:flex items-center gap-1.5 xl:gap-2 pl-2.5 xl:pl-3 border-l border-slate-200 min-w-0 shrink">
               <div className="p-1 rounded bg-slate-100 border border-slate-200 text-slate-600 shrink-0">
                 <Building2 className="w-3.5 h-3.5 text-[#0E79B2]" />
               </div>
-              <div className="text-left">
-                <div className="text-xs font-bold text-[#191923] truncate max-w-[120px] 2xl:max-w-[180px]">
+              <div className="text-left min-w-0">
+                <div className="text-xs font-bold text-[#191923] truncate max-w-[100px] xl:max-w-[140px] 2xl:max-w-[180px]">
                   {activeFactory.name}
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono">
+                <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono min-w-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span className="truncate max-w-[80px] 2xl:max-w-none">{activeFactory.location}</span>
+                  <span className="truncate max-w-[80px] xl:max-w-[110px] 2xl:max-w-none">{activeFactory.location}</span>
                   <span className="text-slate-300 hidden 2xl:inline">•</span>
                   <span className="hidden 2xl:inline">{activeFactory.factory_code}</span>
                 </div>
@@ -207,9 +207,9 @@ export const Header: React.FC = () => {
         <GlobalSearch />
 
         {/* Right: Actions, Role Switcher, Notifications, User Profile */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
           {/* Authenticated Role (Read-only security badge) */}
-          <div className={`hidden md:flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold border ${getRoleBadgeStyle(user?.role)}`}>
+          <div className={`hidden md:flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${getRoleBadgeStyle(user?.role)}`}>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 hidden 2xl:inline">Role:</span>
             <span className="font-bold">{getRoleDisplayName(user?.role)}</span>
           </div>
@@ -223,25 +223,25 @@ export const Header: React.FC = () => {
                   navigate('/super-admin/system-health');
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold border transition-colors ${user?.role === 'SUPER_ADMIN' ? 'cursor-pointer' : 'cursor-default'} ${
+              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${user?.role === 'SUPER_ADMIN' ? 'cursor-pointer' : 'cursor-default'} ${
                 systemStatus?.isSupabaseHealthy
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                   : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
               }`}
               title="Data Source & Supabase Connection Status"
             >
-              <Database className={`w-3.5 h-3.5 ${systemStatus?.isSupabaseHealthy ? 'text-emerald-600' : 'text-amber-600'}`} />
+              <Database className={`w-3.5 h-3.5 shrink-0 ${systemStatus?.isSupabaseHealthy ? 'text-emerald-600' : 'text-amber-600'}`} />
               <span className="hidden 2xl:inline">
                 {systemStatus?.isSupabaseHealthy ? 'Live Supabase (PostgreSQL)' : 'CSV Dataset Fallback'}
               </span>
-              <span className="hidden lg:inline 2xl:hidden font-mono text-[11px]">
+              <span className="hidden xl:inline 2xl:hidden font-mono text-[11px]">
                 {systemStatus?.isSupabaseHealthy ? 'Cloud DB' : 'Fallback DB'}
               </span>
             </button>
-            <div className="absolute right-0 top-full mt-1.5 w-72 bg-white border border-slate-200 rounded-xl p-3 shadow-xl opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50 text-xs">
-              <div className="font-bold text-slate-900 mb-1 flex items-center justify-between">
+            <div className="absolute right-0 top-full mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-white border border-slate-200 rounded-xl p-3 shadow-xl opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50 text-xs">
+              <div className="font-bold text-slate-900 mb-1 flex items-center justify-between gap-2">
                 <span>Operational Data Source</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${systemStatus?.isSupabaseHealthy ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono whitespace-nowrap ${systemStatus?.isSupabaseHealthy ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                   {systemStatus?.isSupabaseHealthy ? 'Live Cloud DB' : 'Validated Local Dataset'}
                 </span>
               </div>
@@ -285,10 +285,10 @@ export const Header: React.FC = () => {
           </div>
 
           {/* User Profile Pill & Actions */}
-          <div className="flex items-center gap-1 sm:gap-2 pl-2 border-l border-slate-200 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 pl-1.5 sm:pl-2 border-l border-slate-200 shrink-0">
             <button
               onClick={() => setIsProfileOpen(true)}
-              className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-left focus:outline-hidden focus:ring-2 focus:ring-[#0E79B2]/30 group"
+              className="flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-left focus:outline-hidden focus:ring-2 focus:ring-[#0E79B2]/30 group"
               title="View User Profile & Permissions"
               aria-label="User Profile"
             >
@@ -298,9 +298,9 @@ export const Header: React.FC = () => {
               </div>
 
               {/* Name (Line 1) and Role Badge (Line 2) */}
-              <div className="flex flex-col min-w-0">
+              <div className="hidden sm:flex flex-col min-w-0">
                 <div className="text-xs sm:text-sm font-bold text-[#191923] flex items-center gap-1 leading-tight">
-                  <span className="truncate max-w-[90px] xs:max-w-[130px] sm:max-w-[160px] md:max-w-[200px]">{user?.name}</span>
+                  <span className="truncate max-w-[90px] md:max-w-[115px] lg:max-w-[130px] xl:max-w-[165px]">{user?.name}</span>
                   <UserCheck className="w-3.5 h-3.5 text-[#0E79B2] shrink-0" />
                 </div>
                 <div className="flex items-center mt-0.5">

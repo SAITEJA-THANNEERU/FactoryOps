@@ -124,7 +124,7 @@ export const SOPsPage: React.FC = () => {
         </div>
 
         {/* Right: Selected SOP Interactive Reader */}
-        <div className="md:col-span-2 bg-white border border-slate-200 rounded-lg p-6 shadow-xs">
+        <div className="md:col-span-2 min-w-0 bg-white border border-slate-200 rounded-lg p-6 shadow-xs">
           {selectedSop ? (
             <div className="space-y-5">
               <div className="border-b border-slate-200 pb-4">

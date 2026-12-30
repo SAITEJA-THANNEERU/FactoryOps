@@ -110,18 +110,18 @@ export const RegisterPage: React.FC = () => {
       <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-slate-100/20 to-white/35 pointer-events-none" />
 
       {/* Top Header Bar */}
-      <header className="relative z-30 w-full px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Logo className="w-9 h-9" />
-          <div className="flex flex-col">
-            <span className="font-extrabold text-base tracking-tight text-slate-900 font-display leading-none">Factory<span className="text-[#0E79B2]">Ops</span></span>
-            <span className="text-[11px] font-medium text-slate-500 tracking-normal font-sans mt-0.5">Smart Factory Operations & Maintenance Platform</span>
+      <header className="relative z-30 w-full px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <Logo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+          <div className="flex flex-col min-w-0">
+            <span className="font-extrabold text-base tracking-tight text-slate-900 font-display leading-none whitespace-nowrap">Factory<span className="text-[#0E79B2]">Ops</span></span>
+            <span className="hidden sm:block text-[11px] font-medium text-slate-500 tracking-normal font-sans mt-0.5 truncate">Smart Factory Operations & Maintenance Platform</span>
           </div>
         </div>
 
         {/* Top Right System Status Pill */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-slate-200/90 text-xs font-mono shadow-md backdrop-blur-md">
-          <span className="flex h-2 w-2 relative">
+        <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/95 border border-slate-200/90 text-[11px] sm:text-xs font-mono shadow-md backdrop-blur-md whitespace-nowrap shrink-0">
+          <span className="flex h-2 w-2 relative shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>

@@ -168,17 +168,17 @@ export const PowerBiBanner: React.FC<PowerBiBannerProps> = ({
       <div className={`w-full bg-white border border-[#191923]/10 rounded-xl px-4 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
         isFocusMode ? 'ring-2 ring-[#0E79B2] shadow-lg' : ''
       }`}>
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#191923]">
               {title}
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
               <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${isRefreshing ? 'animate-spin' : 'animate-pulse'}`}></span>
               <span>{isRefreshing ? 'Syncing...' : 'Live Data'}</span>
             </span>
             {isFocusMode && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0E79B2] border border-blue-200">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0E79B2] border border-blue-200 whitespace-nowrap">
                 Focus Mode
               </span>
             )}
@@ -188,7 +188,7 @@ export const PowerBiBanner: React.FC<PowerBiBannerProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 relative">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto max-w-full relative">
           {actions}
           <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-lg border border-slate-200/80">
             {/* Button 1: Focus Mode */}
@@ -311,7 +311,7 @@ export const PowerBiCard: React.FC<PowerBiCardProps> = ({
   iconBg = 'bg-blue-50 text-[#0E79B2] border-blue-100'
 }) => {
   return (
-    <div className="bg-white border border-slate-200/90 hover:border-[#0E79B2]/40 rounded-xl p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200 motion-reduce:transition-none hover:-translate-y-0.5 flex flex-col justify-between group">
+    <div className="min-w-0 bg-white border border-slate-200/90 hover:border-[#0E79B2]/40 rounded-xl p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200 motion-reduce:transition-none hover:-translate-y-0.5 flex flex-col justify-between group">
       {/* Top Header: Icon + Label */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -334,10 +334,10 @@ export const PowerBiCard: React.FC<PowerBiCardProps> = ({
       </div>
 
       {/* Bottom Subtitle / Comparison Descriptor */}
-      <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10.5px] text-slate-500">
-        <span className="truncate">{subtitle || 'Live operational telemetry'}</span>
+      <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-slate-500 min-w-0">
+        <span className="truncate min-w-0">{subtitle || 'Live operational telemetry'}</span>
         {trendText && (
-          <span className={`inline-flex items-center gap-1 font-bold shrink-0 ml-1.5 px-2 py-0.5 rounded-full text-[10px] border ${
+          <span className={`inline-flex items-center gap-1 font-bold max-w-full truncate px-2 py-0.5 rounded-full text-[10px] border ${
             trendPositive
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
               : 'bg-amber-50 text-amber-700 border-amber-200/80'
@@ -393,9 +393,9 @@ export const PowerBiVisualContainer: React.FC<PowerBiVisualContainerProps> = ({
 
   return (
     <FocusModeContext.Provider value={isExpanded}>
-      <div className={`bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl shadow-2xs hover:shadow-xs transition-all duration-200 motion-reduce:transition-none overflow-hidden flex flex-col ${heightClass}`}>
-        <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-          <div className="truncate pr-2">
+      <div className={`min-w-0 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl shadow-2xs hover:shadow-xs transition-all duration-200 motion-reduce:transition-none overflow-hidden flex flex-col ${heightClass}`}>
+        <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white min-w-0">
+          <div className="min-w-0 truncate pr-2">
             <h2 className="text-xs font-bold text-[#191923] uppercase tracking-wide truncate">
               {title}
             </h2>
@@ -436,8 +436,8 @@ export const PowerBiVisualContainer: React.FC<PowerBiVisualContainerProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               {/* Focus Mode Header */}
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-                <div className="truncate pr-4">
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white min-w-0">
+                <div className="min-w-0 truncate pr-4">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#0E79B2]/10 text-[#0E79B2] border border-[#0E79B2]/20 font-mono">
                       Visual Focus Mode

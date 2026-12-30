@@ -217,14 +217,14 @@ export const SuperAdminDashboardView: React.FC = () => {
       <div className="bg-white border border-[#191923]/10 rounded-2xl p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#191923] flex items-center justify-center text-white">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#191923] flex items-center justify-center text-white shrink-0">
                 <Shield className="w-4 h-4 text-[#0E79B2]" />
               </div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#191923] font-display">
                 Super Admin Operational Control & Multi-Role Monitor
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 font-mono shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 font-mono shadow-2xs whitespace-nowrap">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
                 Active Factory: APEX
               </span>
@@ -251,7 +251,7 @@ export const SuperAdminDashboardView: React.FC = () => {
         </div>
 
         {/* Navigation Tabs for Central Overview + 4 Operational Role Dashboards */}
-        <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between overflow-x-auto scrollbar-none gap-2">
+        <div className="mt-5 pt-4 border-t border-slate-100 w-full max-w-full flex items-center justify-between overflow-x-auto scrollbar-none gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-max">
             <button
               onClick={() => setActiveTab('overview')}
@@ -401,13 +401,13 @@ export const SuperAdminDashboardView: React.FC = () => {
           {/* Analytics Visualizations Row 1: Production vs Target & Incident Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Monthly Production vs Target */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 min-w-0">
               <PowerBiVisualContainer
                 title="Production vs Target (Quarterly Aggregations)"
                 subtitle="Sum of actual_units and Sum of planned_units by Month"
                 heightClass="h-[360px]"
                 rightAction={
-                  <div className="flex items-center gap-3 text-xs font-mono">
+                  <div className="hidden sm:flex items-center gap-3 text-xs font-mono whitespace-nowrap">
                     <span className="flex items-center gap-1.5 text-slate-600">
                       <span className="w-2.5 h-2.5 rounded-sm bg-[#0E79B2]"></span>
                       Actual Units

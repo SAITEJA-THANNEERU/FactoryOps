@@ -294,7 +294,7 @@ export const ManagerDashboardView: React.FC<ManagerDashboardViewProps> = ({
         title="Factory Manager Dashboard"
         subtitle="Plant Floor Operations, Throughput, Equipment Efficiency & Incident Analytics"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onOpenIncidentModal}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#191923]/20 text-[#191923] hover:bg-slate-100 transition-colors shadow-2xs cursor-pointer"

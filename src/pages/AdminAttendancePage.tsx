@@ -364,7 +364,7 @@ export const AdminAttendancePage: React.FC = () => {
           </div>
 
           {/* Employee Name Search */}
-          <div className="relative min-w-[200px]">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -400,8 +400,8 @@ export const AdminAttendancePage: React.FC = () => {
       {/* Main Content: Admin Interactive Calendar & Employee Attendance Roster */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Interactive Monthly Calendar */}
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="lg:col-span-2 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <CalendarIcon className="w-5 h-5 text-[#0E79B2]" />
               <h2 className="text-base font-bold text-[#191923]">Admin Monthly Attendance Calendar</h2>
@@ -433,7 +433,8 @@ export const AdminAttendancePage: React.FC = () => {
           </p>
 
           {/* Calendar Grid */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
+          <div className="border border-slate-200 rounded-xl overflow-x-auto">
+            <div className="min-w-[420px]">
             <div className="grid grid-cols-7 bg-slate-100/80 border-b border-slate-200 text-center text-[11px] font-bold text-slate-600 py-2">
               <span className="text-rose-600">Sun</span>
               <span>Mon</span>
@@ -499,6 +500,7 @@ export const AdminAttendancePage: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
             </div>
           </div>
         </div>

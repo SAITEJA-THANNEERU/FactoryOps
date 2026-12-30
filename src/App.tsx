@@ -100,7 +100,7 @@ const AppContent: React.FC = () => {
   // Super Admin global view
   if (user?.role === 'SUPER_ADMIN' && !inspectingFactory) {
     return (
-      <div className="min-h-screen bg-[#FBFEF9] text-[#191923] flex flex-col font-sans">
+      <div className="min-h-screen w-full max-w-full min-w-0 bg-[#FBFEF9] text-[#191923] flex flex-col font-sans">
         <SuperAdminPage />
         <AIChatLauncher />
       </div>
@@ -158,10 +158,10 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FBFEF9] text-[#191923] flex flex-col font-sans">
+    <div className="min-h-screen w-full max-w-full min-w-0 bg-[#FBFEF9] text-[#191923] flex flex-col font-sans">
       <Header />
       <Navbar />
-      <main className={currentPath === '/guardian' ? 'flex-1 min-h-0' : 'flex-1 pb-12'}>
+      <main className={currentPath === '/guardian' ? 'flex-1 min-h-0 w-full min-w-0' : 'flex-1 w-full min-w-0 pb-12'}>
         {renderFactoryPage()}
       </main>
       <AIChatLauncher />
