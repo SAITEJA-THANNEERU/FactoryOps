@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Shield, RefreshCw, AlertTriangle, Loader2, ExternalLink } from 'lucide-react';
+import { RefreshCw, AlertTriangle, Loader2, ExternalLink } from 'lucide-react';
 import { api } from '../services/api.ts';
-import { useAuth } from '../contexts/AuthContext.tsx';
 
 type GuardianConnectionState =
   | 'loading_config'
@@ -46,7 +45,6 @@ function parseSafeOrigin(url: string | null): string | null {
 }
 
 export const GuardianPage: React.FC = () => {
-  const { user } = useAuth();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const inFlightRef = useRef<boolean>(false);
   const issueTimestampsRef = useRef<number[]>([]);
@@ -267,98 +265,58 @@ export const GuardianPage: React.FC = () => {
     setIframeKey(prev => prev + 1);
   };
 
-  const statusText = (() => {
-    switch (connectionState) {
-      case 'loading_config':
-        return 'Loading Guardian module';
-      case 'waiting_for_guardian':
-        return 'Waiting for Guardian SSO handshake';
-      case 'authenticating':
-        return 'Establishing Single Sign-On session';
-      case 'authenticated':
-        return `Signed in as ${user?.name || user?.email || 'authenticated user'}`;
-      case 'unconfigured':
-        return 'SSO secret not configured';
-      case 'error':
-        return 'Connection issue';
-      default:
-        return 'Ready';
-    }
-  })();
-
   const shouldRenderIframe = Boolean(guardianUrl && expectedOrigin && serverConfigured && !isLoggingOut);
 
   return (
-    <div className="max-w-[1850px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 flex flex-col gap-4">
-      <div className="bg-white border border-slate-200/90 rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-[#0E79B2]/10 text-[#0E79B2] flex items-center justify-center shrink-0">
-            <Shield className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-[#191923] truncate">
-              FactoryOps Guardian
-            </h1>
-            <p className="text-xs text-slate-500 truncate">{statusText}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleReload}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${connectionState === 'authenticating' || connectionState === 'loading_config' ? 'animate-spin' : ''}`} />
-            <span>Reload</span>
-          </button>
-        </div>
-      </div>
-
+    <div className="w-full flex flex-col overflow-hidden bg-white">
       {connectionState === 'unconfigured' && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="text-sm font-bold text-amber-900">Guardian SSO Not Configured</h2>
-              <p className="text-xs text-amber-800 mt-1 max-w-2xl">
-                {errorMessage || 'Set FACTORYOPS_BRIDGE_JWT_SECRET in the server environment secrets to match the Guardian service.'}
-              </p>
+        <div className="px-4 sm:px-6 lg:px-8 py-6">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-bold text-amber-900">Guardian SSO Not Configured</h2>
+                <p className="text-xs text-amber-800 mt-1 max-w-2xl">
+                  {errorMessage || 'Set FACTORYOPS_BRIDGE_JWT_SECRET in the server environment secrets to match the Guardian service.'}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={loadConfig}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 bg-white border border-amber-300 rounded-lg hover:bg-amber-100/70 transition-colors cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Check Again</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={loadConfig}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 bg-white border border-amber-300 rounded-lg hover:bg-amber-100/70 transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Check Again</span>
-          </button>
         </div>
       )}
 
       {connectionState === 'error' && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="text-sm font-bold text-rose-900">Unable to Connect to Guardian</h2>
-              <p className="text-xs text-rose-800 mt-1 max-w-2xl">{errorMessage}</p>
+        <div className="px-4 sm:px-6 lg:px-8 py-6">
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-bold text-rose-900">Unable to Connect to Guardian</h2>
+                <p className="text-xs text-rose-800 mt-1 max-w-2xl">{errorMessage}</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleReload}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-900 bg-white border border-rose-300 rounded-lg hover:bg-rose-100/70 transition-colors cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleReload}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-900 bg-white border border-rose-300 rounded-lg hover:bg-rose-100/70 transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Retry</span>
-          </button>
         </div>
       )}
 
       {shouldRenderIframe && guardianUrl && (
-        <div className="relative bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs min-h-[calc(100vh-230px)]">
+        <div className="relative w-full h-[calc(100vh-112px)] min-h-[520px] overflow-hidden bg-white">
           {(connectionState === 'waiting_for_guardian' || connectionState === 'authenticating') && (
             <div className="absolute inset-0 z-10 bg-white/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center gap-3">
               <Loader2 className="w-7 h-7 text-[#0E79B2] animate-spin" />
@@ -375,7 +333,7 @@ export const GuardianPage: React.FC = () => {
                 )}
               </div>
               {showColdStartHint && (
-                <div className="flex items-center gap-2 pt-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                   <button
                     type="button"
                     onClick={handleReload}
@@ -403,15 +361,16 @@ export const GuardianPage: React.FC = () => {
             ref={iframeRef}
             src={guardianUrl}
             title="FactoryOps Guardian"
+            aria-label="FactoryOps Guardian"
             onLoad={handleIframeLoad}
-            className="w-full h-[calc(100vh-230px)] min-h-[620px] border-0 block"
+            className="w-full h-full border-0 block"
             allow="clipboard-read; clipboard-write"
           />
         </div>
       )}
 
       {connectionState === 'loading_config' && (
-        <div className="bg-white border border-slate-200/90 rounded-xl min-h-[420px] flex flex-col items-center justify-center gap-3 text-slate-500">
+        <div className="w-full h-[calc(100vh-112px)] min-h-[520px] bg-white flex flex-col items-center justify-center gap-3 text-slate-500">
           <Loader2 className="w-6 h-6 text-[#0E79B2] animate-spin" />
           <span className="text-xs font-medium">Loading FactoryOps Guardian...</span>
         </div>

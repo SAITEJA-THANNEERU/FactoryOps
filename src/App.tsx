@@ -161,7 +161,7 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen bg-[#FBFEF9] text-[#191923] flex flex-col font-sans">
       <Header />
       <Navbar />
-      <main className="flex-1 pb-12">
+      <main className={currentPath === '/guardian' ? 'flex-1 min-h-0' : 'flex-1 pb-12'}>
         {renderFactoryPage()}
       </main>
       <AIChatLauncher />
